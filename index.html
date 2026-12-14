@@ -110,16 +110,17 @@ async function rA(bd){
 var HJ=null,HJt=0,hojeVisto=0;
 async function hojeCarrega(){if(!localStorage.getItem("bk"))return;if(!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje");HJt=Date.now()}catch(e){HJ=null}}
  var b=P&&P.querySelector('.bt button[data-t="h"]');if(b)b.style.display=(HJ&&HJ.mostrar)?"":"none";
- if(HJ&&HJ.mostrar&&tab==="c"&&!hojeVisto){hojeVisto=1;tab="h";draw()}}
+ if(HJ&&HJ.mostrar&&tab==="c"&&!hojeVisto){hojeVisto=1;tab="h";draw()}else if(tab==="h")draw()}
 function rH(bd){if(!HJ||!HJ.mostrar){var v=el("div","bv");v.appendChild(el("b",null,"–"));v.appendChild(el("span",null,"Sem escala do HC para hoje"));bd.appendChild(v);return}
  var d=new Date(HJ.gerado*1000);bd.appendChild(el("div","bm","Escala do HC de hoje · atualizada às "+pad(d.getHours())+":"+pad(d.getMinutes())));
  if(HJ.posicao)bd.appendChild(el("div","bc","Você: "+HJ.posicao));
  bd.appendChild(el("div","bc",HJ.texto))}
-function draw(){var bd=P.querySelector(".bb");bd.textContent="";[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});var on=P.querySelector(".bt .on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"});if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else if(tab==="a")rA(bd);else if(tab==="h")rH(bd);else rF(bd)}
-function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",null,"‹");back.onclick=function(){P.classList.remove("on")};h.appendChild(back);h.appendChild(el("span",null,"Bot do celular"));
+function draw(){var bd=P.querySelector(".bb");if(P.classList.contains("on")){try{localStorage.setItem("botp",JSON.stringify({t:tab,ts:Date.now()}))}catch(e){}}bd.textContent="";[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});var on=P.querySelector(".bt .on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"});if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else if(tab==="a")rA(bd);else if(tab==="h")rH(bd);else rF(bd)}
+function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",null,"‹");back.onclick=function(){P.classList.remove("on");try{localStorage.removeItem("botp")}catch(e){}};h.appendChild(back);h.appendChild(el("span",null,"Bot do celular"));
  var tb=el("div","bt");[["h","Hoje"],["c","Conferência"],["n","Novidades"],["f","Escala fixa"],["a","Aparelhos"],["t","Teste"]].forEach(function(x){var b2=el("button",null,x[1]);b2.dataset.t=x[0];if(x[0]==="h")b2.style.display="none";b2.onclick=function(){tab=x[0];draw()};tb.appendChild(b2)});
  P.appendChild(h);P.appendChild(tb);P.appendChild(el("div","bb"));document.body.appendChild(P)}
 window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();hojeCarrega()};
+try{var sv=JSON.parse(localStorage.getItem("botp")||"null");if(sv&&sv.t&&Date.now()-sv.ts<1800000&&localStorage.getItem("bk"))setTimeout(function(){hojeVisto=1;window.__bot(sv.t)},0)}catch(e){}
 (function(){var sy=document.getElementById("sync");if(!sy||!sy.parentNode)return;
  var bt=document.createElement("button");bt.className="ib";bt.id="botdot";bt.setAttribute("aria-label","Estado do bot");
  var d=document.createElement("span");d.style.cssText="display:block;width:11px;height:11px;border-radius:50%;background:#9aa0a6";bt.appendChild(d);sy.parentNode.insertBefore(bt,sy);

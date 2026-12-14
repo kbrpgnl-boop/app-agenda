@@ -82,7 +82,8 @@ function rF(bd){
   var ap=el("button","bx","Aplicar na aba Editável e gravar na planilha");ap.onclick=function(){ve.ori=nova;ge.ori=!0;ye();P.classList.remove("on");se("fx");wm("Escala fixa importada do Sinapse")};out.appendChild(ap)}
  btn.onclick=async function(){btn.disabled=true;out.textContent="";try{await api("/app/fixa",{method:"POST"});st.textContent="Lendo do Sinapse…";var j=await job(st);if(j.estado!=="ok")throw new Error(j.msg||"falhou");st.textContent=j.msg;show(j.dados)}catch(e){st.textContent=e.message}btn.disabled=false};
  bd.appendChild(btn);bd.appendChild(st);bd.appendChild(out)}
-async function rT(bd){var out=el("div","bc","Testando…"),L=[];bd.appendChild(out);
+async function rS(bd){var c=el("div","bc","Saúde do bot: carregando…");bd.appendChild(c);try{var s=await api("/app/saude");var ok=function(v){return v===true?"✓":v===false?"✗ parado":"?"};var d=function(t){if(!t)return"—";var x=new Date(t*1000);return pad(x.getDate())+"/"+pad(x.getMonth()+1)+" "+pad(x.getHours())+":"+pad(x.getMinutes())};var p=s.processos||{},a=s.arquivos||{};c.textContent="Saúde do bot\nEspaço livre: "+(s.livre_mb!=null?(s.livre_mb/1024).toFixed(1)+" GB de "+Math.round(s.total_mb/1024)+" GB":"?")+"\nBot: "+ok(p.bot)+" · Servidor: "+ok(p.servidor)+" · Túnel: "+ok(p.tunel)+"\nServidor ligado desde "+d(s.inicio_servidor)+"\nÚltimo aviso guardado: "+d(a["novidades.jsonl"])}catch(e){c.textContent="Saúde do bot: "+e.message}}
+async function rT(bd){rS(bd);var out=el("div","bc","Testando…"),L=[];bd.appendChild(out);
  function add(x){L.push(x);out.textContent=L.join("\n")}
  var k=localStorage.getItem("bk");add("chave guardada: "+(k?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
  for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}

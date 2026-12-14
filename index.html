@@ -82,9 +82,18 @@ function rF(bd){
   var ap=el("button","bx","Aplicar na aba Editável e gravar na planilha");ap.onclick=function(){ve.ori=nova;ge.ori=!0;ye();P.classList.remove("on");se("fx");wm("Escala fixa importada do Sinapse")};out.appendChild(ap)}
  btn.onclick=async function(){btn.disabled=true;out.textContent="";try{await api("/app/fixa",{method:"POST"});st.textContent="Lendo do Sinapse…";var j=await job(st);if(j.estado!=="ok")throw new Error(j.msg||"falhou");st.textContent=j.msg;show(j.dados)}catch(e){st.textContent=e.message}btn.disabled=false};
  bd.appendChild(btn);bd.appendChild(st);bd.appendChild(out)}
-function draw(){var bd=P.querySelector(".bb");bd.textContent="";[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else rF(bd)}
+async function rT(bd){var out=el("div","bc","Testando…"),L=[];bd.appendChild(out);
+ function add(x){L.push(x);out.textContent=L.join("\n")}
+ var k=localStorage.getItem("bk");add("chave guardada: "+(k?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
+ for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}
+ try{await fetch(API+"/ping",{mode:"no-cors"});add("1) acesso simples ao servidor: OK")}catch(e){add("1) acesso simples: FALHOU ("+e.name+": "+e.message+")")}
+ try{var r=await fetch(API+"/ping",{headers:{"X-Key":k||"x"}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
+ try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
+ try{await fetch("http://localhost:8765/ping",{mode:"no-cors"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
+ add("fim do teste")}
+function draw(){var bd=P.querySelector(".bb");bd.textContent="";[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else rF(bd)}
 function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",null,"←");back.style.cssText="border:0;background:none;font-size:26px;color:inherit";back.onclick=function(){P.classList.remove("on")};h.appendChild(back);h.appendChild(el("span",null,"Bot do celular"));
- var tb=el("div","bt");[["c","Conferência"],["n","Novidades"],["f","Escala fixa"]].forEach(function(x){var b2=el("button",null,x[1]);b2.dataset.t=x[0];b2.onclick=function(){tab=x[0];draw()};tb.appendChild(b2)});
+ var tb=el("div","bt");[["c","Conferência"],["n","Novidades"],["f","Escala fixa"],["t","Teste"]].forEach(function(x){var b2=el("button",null,x[1]);b2.dataset.t=x[0];b2.onclick=function(){tab=x[0];draw()};tb.appendChild(b2)});
  P.appendChild(h);P.appendChild(tb);P.appendChild(el("div","bb"));document.body.appendChild(P)}
 window.__bot=function(){if(!P)build();P.classList.add("on");draw()};
 })();

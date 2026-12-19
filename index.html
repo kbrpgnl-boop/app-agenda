@@ -170,7 +170,7 @@ function vgDecor(cd){var X=window.__ymd;if(!X)return;var linhas=cd.textContent.s
  function pre(t,css){var d=el("div",null,t);d.style.whiteSpace="pre-wrap";if(css)d.style.cssText+=css;return d}
  linhas.forEach(function(l){
   var h=/^(?:📅|▸)\s+\S+\s+(\d{2})\/(\d{2})(?:\s.*)?$/.exec(l);
-  if(h){cur=isoDe(h[1],h[2]);var hh=pre(l,"font-weight:700;margin-top:8px");try{var FF=window.__fx();hh.appendChild(el("span","sw","  S"+(FF.z(cur)+1)))}catch(e){}cd.appendChild(hh);return}
+  if(h){cur=isoDe(h[1],h[2]);var hh=pre(l,"font-weight:700;margin-top:8px");try{if(!/\bS[1-4]\b/.test(l)){var FF=window.__fx();hh.appendChild(el("span","sw","  S"+(FF.z(cur)+1)))}}catch(e){}cd.appendChild(hh);return}
   var m=/^•\s+\S+\s+(\d{2})\/(\d{2})\s+(.*)$/.exec(l),iso=null,desc="";
   if(m){iso=isoDe(m[1],m[2]);desc=limpa(m[3])}
   else if(cur&&/^\s{2}\S/.test(l)&&l.indexOf("·")>0){iso=cur;desc=limpa(l)}

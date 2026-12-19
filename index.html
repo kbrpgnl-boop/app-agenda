@@ -182,7 +182,7 @@ function fxDecor(cd){var raw=cd.textContent,linhas=raw.split("\n"),F=window.__fx
  var NOME=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],ents=[],ctx="";
  linhas.forEach(function(l){
   var m=/(Dom|Seg|Ter|Qua|Qui|Sex|S[aá]b)\w*\s+(MT|M|T|N|diurno|manh[ãa]|tarde|noturno)\b[^\n]*?Sem\s+([\d,\s]+)/i.exec(l);
-  if(m){var loc=ctx;var pm=/^\W*([^·•]+?)\s*·\s*(?:Dom|Seg|Ter|Qua|Qui|Sex|S[aá]b)/i.exec(l);if(pm)loc=pm[1].replace(/^[^A-Za-zÀ-ú0-9]+/,"").trim();
+  if(m){var loc=ctx;var pm=/^\W*([^·•]+?)\s*·\s*(?:Dom|Seg|Ter|Qua|Qui|Sex|S[aá]b)/i.exec(l);if(pm)loc=pm[1].replace(/^[^A-Za-zÀ-ú0-9]+/,"").trim();else{var p2=/(?:MT|M|T|N)\s+\d+[–-]\d+\s*·\s*([^·]+?)\s*·/.exec(l);if(p2)loc=p2[1].trim()}
    var pz=/prazo\s+([\d\/]+)/i.exec(l);
    ents.push({dw:DOW[m[1].toLowerCase()],c:m[2].toUpperCase().replace("DIURNO","MT").replace(/MANH[ÃA]/,"M").replace("TARDE","T").replace("NOTURNO","N"),sems:m[3].split(/[\s,]+/).filter(Boolean).map(Number),loc:loc,prazo:pz?pz[1]:""});return}
   if(l&&!/^\s/.test(l)&&l.charAt(0)!=="•"&&!/^[\(📌]/.test(l)&&l.length<60)ctx=l.replace(/^[^A-Za-zÀ-ú0-9]+/,"").replace(/[:\s]+$/,"")});

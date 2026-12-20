@@ -263,7 +263,7 @@ function semana(iso,desc){var X=window.__ymd,old=P.querySelector(".mw");if(old)o
  P.appendChild(sh)}
 function vgCards(cd){var raw=cd.textContent,linhas=raw.split("\n"),X=window.__ymd;cd.textContent="";
  var dica=el("div","bm","Vagas por dia da semana, da mais próxima para a mais distante. S1–S4 = semana do ciclo. Toque num cartão para ver a semana.");dica.style.margin="0 0 8px";cd.appendChild(dica);
- var calBox=el("div","mcal"),tg=el("button","mctg","Ver calendário");calBox.style.display="none";tg.onclick=function(){var a=calBox.style.display==="none";calBox.style.display=a?"":"none";tg.textContent=a?"Ocultar calendário":"Ver calendário"};cd.appendChild(tg);cd.appendChild(calBox);
+ var calBox=el("div","mcal"),tg=el("button","mctg","Ver calendário");calBox.style.display="none";tg.onclick=function(){var a=calBox.style.display==="none";calBox.style.display=a?"":"none";tg.textContent=a?"Ocultar calendário":"Ver calendário"};
  var NOME={0:"Domingo",1:"Segunda",2:"Terça",3:"Quarta",4:"Quinta",5:"Sexta",6:"Sábado"},y0=+X.v.slice(0,4),ents=[],cur=null,sec="",head=[],tail=[],modo=0;
  function isoDe(dd,mm){var iso=y0+"-"+mm+"-"+dd;if(iso<X.add(X.v,-7))iso=(y0+1)+"-"+mm+"-"+dd;return iso}
  function limpa(t){return t.replace(/\s{2}emenda com .*$/,"").replace(/👍/g,"").replace(/\s\?(?=\s|$)/g,"").replace(/\s+/g," ").trim()}
@@ -308,7 +308,7 @@ function miniCal(box,mapa){var X=window.__ymd,isos=Object.keys(mapa).sort();if(!
  draw()}
 function vgDecor(cd){var X=window.__ymd;if(!X)return;if(cd.textContent.indexOf("▸ ")>=0){vgCards(cd);return}var linhas=cd.textContent.split("\n");cd.textContent="";
  var dica=el("div","bm","Toque numa vaga para ver como fica a semana.");dica.style.margin="0 0 8px";cd.appendChild(dica);
- var cur=null,y0=+X.v.slice(0,4),mapa={},calBox=el("div","mcal"),tg=el("button","mctg","Ver calendário");calBox.style.display="none";tg.onclick=function(){var a=calBox.style.display==="none";calBox.style.display=a?"":"none";tg.textContent=a?"Ocultar calendário":"Ver calendário"};cd.appendChild(tg);cd.appendChild(calBox);
+ var cur=null,y0=+X.v.slice(0,4),mapa={},calBox=el("div","mcal"),tg=el("button","mctg","Ver calendário");calBox.style.display="none";tg.onclick=function(){var a=calBox.style.display==="none";calBox.style.display=a?"":"none";tg.textContent=a?"Ocultar calendário":"Ver calendário"};
  function isoDe(dd,mm){var iso=y0+"-"+mm+"-"+dd;if(iso<X.add(X.v,-7))iso=(y0+1)+"-"+mm+"-"+dd;return iso}
  function limpa(t){return t.replace(/\s+⚠️.*$/,"").replace(/\s\?(?=\s|$)/g,"").replace(/\s*—\s*emenda:.*$/,"").replace(/\s*\(emenda com .*?\)/,"").replace(/👍|✔Sinapse|✔/g,"").replace(/\s+·\s+\d+ vagas?\s*$/,"").replace(/\s+/g," ").trim()}
  function pre(t,css){var d=el("div",null,t);d.style.whiteSpace="pre-wrap";if(css)d.style.cssText+=css;return d}

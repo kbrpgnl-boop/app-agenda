@@ -1,3 +1,54 @@
+// Preferências de navegação locais; as escolhas financeiras são vinculadas à planilha.
+var navSavedFinance=null,navLastTap=null;
+function NavFinancialMode(mode){return mode==="sal"||mode==="res"?mode:"gas"}
+function NavRestore(){
+ try{
+  var sv=JSON.parse(localStorage.getItem("agenda-nav")||"null");
+  if(!sv)return;
+  if(sv.f==="sin"||sv.f==="ori")b.fxv=sv.f;
+  if(sv.v==="m"||sv.v==="w")b.view=sv.v;
+  if(Number.isInteger(sv.y)&&sv.y>=1900&&sv.y<=2200&&Number.isInteger(sv.m)&&sv.m>=0&&sv.m<12&&sv.t&&Date.now()-sv.t<432e5){
+   b.y=sv.y;b.m=sv.m;if(typeof sv.w==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(sv.w))b.ws=sv.w
+  }
+  var fs=sv.finance;
+  if(fs&&fs.id&&fs.id===GID()){
+   navSavedFinance=fs;
+   if(typeof fs.s==="string"&&/^(?:20\d{2}-(?:0[1-9]|1[0-2])|[a-z]{3}|fix)$/.test(fs.s))b.gsk=fs.s;
+   if(Number.isInteger(fs.y)&&fs.y>=2000&&fs.y<=2099)b.salY=fs.y
+  }
+  var old;try{old=localStorage.getItem("gsm")}catch(e){}
+  b.salm=NavFinancialMode(sv.fm||old);
+  if(sv.p==="sal"||sv.p==="fx")se(sv.p);else P()
+ }catch(e){}
+}
+function NavStore(){
+ try{
+  var id=GID(),same=navSavedFinance&&navSavedFinance.id===id;
+  var cycle=GS.sid===id&&GS.tab?GS.tab:same?navSavedFinance.c:null;
+  var fs=id?{id:id,c:cycle,s:b.gsk||null,y:b.salY||null}:null;
+  navSavedFinance=fs;
+  localStorage.setItem("agenda-nav",JSON.stringify({p:b.page,v:b.view,f:b.fxv,y:b.y,m:b.m,w:b.ws||null,t:Date.now(),fm:NavFinancialMode(b.salm),finance:fs}))
+ }catch(e){}
+}
+function NavPickCycle(){
+ var mt=GS.mt||[],fs=navSavedFinance;
+ // O ciclo salvo só vale se ainda constar no conjunto de abas da mesma planilha.
+ if(!mt.some(function(x){return x.t===GS.tab})){
+  var restore=fs&&fs.id===GS.sid&&mt.some(function(x){return x.t===fs.c});
+  GS.tab=restore?fs.c:(mt.cur||{}).t||""
+ }
+}
+function NavDoubleTap(page){
+ var now=Date.now(),duplo=!!(navLastTap&&navLastTap.p===page&&now-navLastTap.at>=0&&now-navLastTap.at<=420);
+ navLastTap=duplo?null:{p:page,at:now};
+ return duplo
+}
+function NavResetFinance(){
+ b.salm="gas";b.gchg=0;navSavedFinance=null;
+ var mt=GS.mt||[];
+ GS.tab=(mt.cur||{}).t||null;
+ Re()
+}
 function GKey(n){n=String(n).trim();return/^hc.*ue|^ue/i.test(n)?"UE":/^hc/i.test(n)?"HC":/^(sert|sc).*fds/i.test(n)?"SCF":/^(sert|sc)/i.test(n)?"SC":/^bp/i.test(n)?"BP":""}
 function GAg(B){var mi=M.indexOf(B.k);if(mi<0||"fix"===B.k)return null;var y0=+v.slice(0,4),tm=+v.slice(5,7)-1,yy=y0+(mi-tm>6?-1:mi-tm<-6?1:0),nd=new Date(Date.UTC(yy,mi+1,0)).getUTCDate(),ct={},hasF=B.rows.some(function(r){return"SCF"===GKey(r.n)}),tt=0;for(var u=1;u<=nd;u++){var ds=yy+"-"+d(mi+1)+"-"+d(u),wd=new Date(Date.UTC(yy,mi,u)).getUTCDay();E(ds).forEach(function(x){var o=O(x);if(!o)return;var k=o.loc;"SC"===k&&hasF&&(0===wd||6===wd)&&(k="SCF");ct[k]=(ct[k]||0)+o.w;tt+=o.w})}return tt?ct:null}
 function GN(x){return String(x).replace(".",",")}

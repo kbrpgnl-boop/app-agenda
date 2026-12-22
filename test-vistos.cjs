@@ -27,6 +27,6 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  mode="direct";ctx.__unused=true;ctx.vistosScope=null;ctx.vistosDados=null;ctx.vistosBusca();await wait();
  assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),"ambos");
  key="other";ctx.vistosBusca();await wait();assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),null);
- assert.ok(s.includes('function P(){FXV();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();'));
+ assert.ok(s.includes('function P(){FXV();if(window.__sn)window.__sn();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();'));
  console.log("vistos fixture: network mode, offline cache scope, identity, stamps, and expiry shape OK")
 })().catch(e=>{console.error(e);process.exitCode=1});

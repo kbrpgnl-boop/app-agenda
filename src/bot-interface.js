@@ -6,7 +6,7 @@ function bhh(ts){var d=new Date(ts),n=new Date(),t=("0"+d.getHours()).slice(-2)+
 function bst(){if(!BST||!BST.isConnected)return;var i=BI[BSP[tab]];BST.textContent=i?(i.c?"Salvo às ":"Atualizado às ")+bhh(i.ts)+(i.c?" · toque em ↻ para atualizar":""):"Sem cópia salva · toque em ↻"}
 function bcg(p){try{return JSON.parse(localStorage.getItem("bc_"+p)||"null")}catch(e){return null}}
 function bcx(){try{Object.keys(localStorage).filter(function(k){return 0===k.indexOf("bc_")}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
-async function api(p,o){var k=localStorage.getItem("bk");if(!k)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:{"X-Key":k,"Content-Type":"application/json","X-Dev":window.__dv(),"X-Nome":encodeURIComponent(window.__dn())}})}catch(e){if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt)bcx();else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
+async function api(p,o){var k=localStorage.getItem("bk");if(!k)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:{"X-Key":k,"Content-Type":"application/json","X-Dev":window.__dv(),"X-Nome":encodeURIComponent(window.__dn())}})}catch(e){if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt){if(p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
 var JOB_ID=/^[0-9a-f]{32}$/;
 function jobRecord(group){
  try{var j=JSON.parse(localStorage.getItem("bot-job-"+group)||"null");
@@ -507,17 +507,89 @@ function fixaPanel(dw,cod,sems,desc){var F=window.__fx&&window.__fx(),old=P.quer
  sh.appendChild(g);
  sh.appendChild(el("div","bm","☀︎ = dia (MT, M, T) · ☾ = noite (N) · • = semana de hoje no ciclo. Verde com VAGA = horário fixo disponível. Os demais ficam apagados."));
  P.appendChild(sh)}
-function rX(bd,key,filtro){var my=XT,row=el("div","xr"),st=el("div","bm","Carregando…"),rf=el("button",null,"↻ Atualizar"),out=el("div"),run=0,sk="bx_"+key;row.appendChild(st);row.appendChild(rf);bd.appendChild(row);bd.appendChild(out);
- function hh(ts){var d=new Date(ts*1000);return pad(d.getHours())+":"+pad(d.getMinutes())}
- function show(txt,ts,pre){out.textContent="";var cd=el("div","bc",filtro?filtro(txt):txt);out.appendChild(cd);if(key==="vagas"||key==="ferias")vgDecor(cd);else if(key==="fixas")fxDecor(cd);st.textContent=pre+hh(ts)}
- var have=0;try{var sv0=JSON.parse(localStorage.getItem(sk)||"null");if(sv0&&sv0.txt){have=sv0.ts;show(sv0.txt,sv0.ts,"Salvo às ")}}catch(e){}
- async function go(n,f){var r=++run;if(my!==XT||!out.isConnected)return;try{var j=await api("/app/texto/"+key+(f?"?f=1":""));if(r!==run||my!==XT||!out.isConnected)return;
-  if(j.txt){have=j.ts;show(j.txt,j.ts,(j.rodando?"Atualizando… · Lido às ":"Lido às "));try{localStorage.setItem(sk,JSON.stringify({txt:j.txt,ts:j.ts}))}catch(e){}}
-  else if(have)st.textContent="Salvo às "+hh(have)+(j.erro?" · falha ao atualizar":" · atualizando…");
-  else st.textContent=j.erro?"Não consegui ler: "+j.erro:(j.rodando?"Lendo no Sinapse… (pode levar 1 a 2 min)":"Sem dados.");
-  if((j.rodando||(!j.txt&&!j.erro))&&n<60)setTimeout(function(){go(n+1)},4000)}catch(e){if(have)st.textContent="Salvo às "+hh(have)+" · sem conexão";else st.textContent=e.message}}
- rf.onclick=function(){st.textContent=have?"Salvo às "+hh(have)+" · atualizando…":"Lendo no Sinapse… (pode levar 1 a 2 min)";go(0,true)};
- have||go(0)}
+// Textos já consultados, compartilhados só ao abrir o Bot. Não dispara fontes.
+var BTextKeys=["vagas","fichas_mes","fichas_sc","fichas_hc","fichas_bp","lembretes","ferias","fixas","passagens","holerite","salario"];
+var BTextFlight=null,BTextAt=0,BTextWatch={};
+function bxLocal(key){try{var r=JSON.parse(localStorage.getItem("bx_"+key)||"null");return r&&typeof r.txt==="string"&&r.txt.length>0&&Number.isInteger(r.ts)?r:null}catch(e){return null}}
+function bxSave(key,r){
+ if(!BTextKeys.includes(key)||!r||typeof r.txt!=="string"||!r.txt||r.txt.length>8000||!Number.isInteger(r.ts)||r.ts>Date.now()/1000+300)return;
+ var old=bxLocal(key);if(old&&old.ts>r.ts)return;
+ var origem=r.origem==="bot"?"bot":"aparelho";
+ try{localStorage.setItem("bx_"+key,JSON.stringify({txt:r.txt,ts:r.ts,origem:origem}))}catch(e){}
+}
+async function bxScope(){
+ var key=localStorage.getItem("bk");if(!key||!window.crypto||!crypto.subtle)throw Error("Cópia do bot indisponível.");
+ var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+ if(localStorage.getItem("bk")!==key)throw Error("A conexão do bot mudou.");
+ var id=Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,"0")).join("");
+ var previous=localStorage.getItem("bx_owner");
+ if(previous&&previous!==id){BTextKeys.forEach(k=>localStorage.removeItem("bx_"+k));BTextAt=0}
+ localStorage.setItem("bx_owner",id);
+ return id
+}
+function bxApply(data){
+ if(!data||data.versao!==1||!data.itens||typeof data.itens!=="object")throw Error("Servidor ainda não oferece cópias compartilhadas.");
+ BTextKeys.forEach(function(k){bxSave(k,data.itens[k])})
+}
+function bxNotify(){Object.keys(BTextWatch).forEach(k=>{try{BTextWatch[k]()}catch(e){}})}
+async function bxSync(force){
+ if(!navigator.onLine)return;
+ var id=await bxScope();
+ if(BTextFlight&&BTextFlight.id===id)return BTextFlight.promise;
+ if(!force&&Date.now()-BTextAt<20000)return;
+ var flight={id:id},key=localStorage.getItem("bk");
+ function vigente(){return localStorage.getItem("bk")===key&&localStorage.getItem("bx_owner")===id}
+ flight.promise=(async function(){
+  try{
+   var j=await api("/app/textos-cache",{force:1,strict:1,cache:"no-store"});
+   if(!vigente())return;
+   if(!j||j.versao!==1||!j.itens)throw Error("Cópia central indisponível.");
+   var pend={},agora=Math.floor(Date.now()/1000);
+   BTextKeys.forEach(function(k){
+    var local=bxLocal(k),remoto=j.itens[k];
+    if(local&&local.txt.length<=8000&&local.ts>=agora-14*86400&&local.ts<=agora+300&&
+      (!remoto||remoto.origem==="aparelho"&&local.ts>remoto.ts))
+      pend[k]={txt:local.txt,ts:local.ts}
+   });
+   // Só completa lacunas da cópia central com textos locais; servidor marca a procedência.
+   if(Object.keys(pend).length){
+    try{var compartilhado=await api("/app/textos-cache",{method:"POST",body:JSON.stringify({itens:pend}),cache:"no-store"});if(vigente())j=compartilhado}catch(e){}
+   }
+   if(vigente()){bxApply(j);BTextAt=Date.now();bxNotify()}
+  }finally{if(BTextFlight===flight)BTextFlight=null}
+ })();BTextFlight=flight;return flight.promise
+}
+function rX(bd,key,filtro){
+ var my=XT,row=el("div","xr"),st=el("div","bm","Buscando cópia…"),rf=el("button",null,"↻ Atualizar fonte"),out=el("div"),run=0,have=0,shown="",busy=false;
+ row.appendChild(st);row.appendChild(rf);bd.appendChild(row);bd.appendChild(out);
+ function ativo(){return my===XT&&out.isConnected}
+ function hh(ts){return bhh(ts*1000)}
+ function render(){
+  if(!ativo()||busy)return;
+  var r=bxLocal(key);
+  if(r){if(have!==r.ts||shown!==r.txt||!out.children.length){shown=r.txt;out.textContent="";var cd=el("div","bc",filtro?filtro(r.txt):r.txt);out.appendChild(cd);if(key==="vagas"||key==="ferias")vgDecor(cd);else if(key==="fixas")fxDecor(cd);have=r.ts}
+   st.textContent=(r.origem==="bot"?"Cópia do bot":r.origem==="aparelho"?"Cópia de aparelho":"Cópia local")+" · "+hh(r.ts)+(navigator.onLine?"":" · offline");
+  }else st.textContent="Sem cópia salva. Atualize a fonte uma vez."
+ }
+ BTextWatch[key]=render;
+ async function go(n,force){
+  var ix=++run,scope=localStorage.getItem("bx_owner"),chave=localStorage.getItem("bk");
+  if(!ativo())return;
+  busy=true;rf.disabled=true;st.textContent="Consultando a fonte…";
+  try{
+   var j=await api("/app/texto/"+key+(force?"?f=1":"?cache=1"),{cache:"no-store"});
+   if(ix!==run||!ativo()||scope!==localStorage.getItem("bx_owner")||chave!==localStorage.getItem("bk"))return;
+   if(j&&j.txt)bxSave(key,Object.assign({origem:"bot"},j));
+   if(j&&j.rodando&&n<50){setTimeout(function(){go(n+1,false)},4000);return}
+   busy=false;rf.disabled=false;render();
+   if(j&&j.erro)st.textContent=(have?"Cópia mantida · ":"")+j.erro;
+   else if(j&&j.rodando)st.textContent="Consulta ainda em andamento; veja a cópia mais tarde."
+   BTextAt=0;
+  }catch(e){if(ativo()&&ix===run){busy=false;rf.disabled=false;render();st.textContent=(have?"Cópia mantida · ":"")+e.message}}
+ }
+ rf.onclick=async function(){try{await bxScope();if(ativo())go(0,true)}catch(e){st.textContent=e.message}};
+ bxScope().then(function(){if(ativo())render();return bxSync(false)}).catch(function(){if(ativo()&&!have)st.textContent="Cópia central indisponível. Atualize a fonte se necessário."})
+}
 var FK="fichas_mes";
 function rG(bd){var bs=el("div","bs"),box=el("div");
  [["fichas_mes","Mês"],["fichas_sc","Hoje SC"],["fichas_hc","Hoje HC"],["fichas_bp","Hoje BP"]].forEach(function(x){var b=el("button",FK===x[0]?"on":"",x[1]);b.onclick=function(){FK=x[0];[].forEach.call(bs.children,function(c){c.className=""});b.className="on";box.textContent="";rX(box,FK)};bs.appendChild(b)});
@@ -537,7 +609,8 @@ function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",n
  home.onclick=function(){closeBot();document.getElementById("tod").click()};h.appendChild(home);
  var tb=el("div","bt");[["h","Hoje","<svg viewBox=\"0 0 24 24\"><path d=\"M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>"],["v","Vagas","<svg viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/></svg>"],["g","Fichas","<svg viewBox=\"0 0 24 24\"><rect x=\"6\" y=\"4\" width=\"12\" height=\"17\" rx=\"2\"/><path d=\"M9 4h6v3H9zM9 12h6M9 16h4\"/></svg>"],["s","Salário","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3v18M16 7.5c-.8-1-2.2-1.5-4-1.5-2.2 0-3.5 1-3.5 2.6S10 11 12 11.5s3.5 1.2 3.5 3S14.2 18 12 18c-1.8 0-3.3-.6-4.2-1.8\"/></svg>"],["c","Conferência","<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 12.5l2.7 2.7L16 9.5\"/></svg>"],["n","Novidades","<svg viewBox=\"0 0 24 24\"><path d=\"M6 16v-5a6 6 0 0112 0v5l1.5 2h-15zM10 21h4\"/></svg>"],["f","Escala fixa","<svg viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M4 10h16M8 3v4M16 3v4\"/></svg>"],["a","Aparelhos","<svg viewBox=\"0 0 24 24\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18.5h2\"/></svg>"],["t","Saúde","<svg viewBox=\"0 0 24 24\"><path d=\"M3 12h4l3-8 4 16 3-8h4\"/></svg>"]].forEach(function(x){var b2=el("button");var ic=el("span","bi");ic.innerHTML=x[2];b2.appendChild(ic);b2.appendChild(el("span",null,x[1]));b2.dataset.t=x[0];if(x[0]==="h")b2.style.display="none";b2.onclick=function(){tab=x[0];draw()};tb.appendChild(b2)});
  P.appendChild(h);var pr=el("div","gpending-row");pr.hidden=true;P.appendChild(pr);GPendingMount(pr);P.appendChild(tb);P.appendChild(el("div","bb"));document.body.appendChild(P)}
-window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();hojeCarrega();if(window.__botStatus)window.__botStatus()};
+setInterval(function(){if(P&&P.classList.contains("on")&&!document.hidden&&navigator.onLine)bxSync(false).catch(function(){})},60000);
+window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();bxSync(true).catch(function(){});hojeCarrega();if(window.__botStatus)window.__botStatus()};
 (function(){var sy=document.getElementById("sync");if(!sy||!sy.parentNode)return;
  var bt=document.createElement("button");bt.className="ib";bt.id="botdot";bt.setAttribute("aria-label","Estado do bot");
  var d=document.createElement("span");d.style.cssText="display:block;width:11px;height:11px;border-radius:50%;background:#9aa0a6";bt.appendChild(d);sy.parentNode.insertBefore(bt,sy);

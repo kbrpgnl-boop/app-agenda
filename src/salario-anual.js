@@ -93,7 +93,7 @@ function GAnnual(D){
 }
 function GVS(e){var tab="Salário",D=GS.d[tab];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);var annual=GAnnual(D),bl=annual===null?GLegacyBlocks(D):annual;GOff(e,D);
 if(annual!==null&&!bl.length)return void GINFO(e,"O histórico anual está incompleto ou fora do formato esperado. Não foi usada a tabela antiga como substituto.");
-var chs=h("div","chs"),year=annual===null?null:bl[0].year;
+var year=annual===null?null:bl[0].year;
 var workbookYears=String(GS.title||"").match(/\b20\d{2}\b/g)||[];
 var visibleYear=year||(workbookYears.length===1?workbookYears[0]:null);
 var requestedKey=/^20\d{2}-\d{2}$/.test(b.gsk||"")?b.gsk:String(b.salY)+"-"+String(M.indexOf(b.gsk)+1).padStart(2,"0");
@@ -108,12 +108,17 @@ if(!b.gsk||(!bl.some(function(x){return x.k===b.gsk})&&!(year&&b.gsk==="fix"&&GL
 }
 if(annual===null)bl.sort(function(a,c){var o=["nov","dez","jan","fev","mar","abr","mai","jun","jul","ago","set","out"];return"fix"===a.k?1:"fix"===c.k?-1:o.indexOf(a.k)-o.indexOf(c.k)});
 b.gso=bl.map(function(x){return x.k});
-if(year){e.appendChild(h("h3","","Salário · "+year));
+if(year){
  var fx=GLegacyBlocks(D).find(function(x){return x.k==="fix"});if(fx){bl=bl.concat([fx]);b.gso=bl.map(function(x){return x.k});}}
-
-bl.forEach(function(x){var bt=h("button",b.gsk===x.k?"on":"", "fix"===x.k?"Fixo":x.n.slice(0,3)+(x.preview?" "+x.year:""));
- bt.setAttribute("aria-label",x.n+(x.preview?", prévia pela agenda":""));bt.onclick=function(){b.gsk=x.k;if(x.annual)b.salY=Number(x.year);else if(year&&x.k==="fix")b.salY=Number(year);Re()};chs.appendChild(bt)});
-e.appendChild(chs);
+GPeriodNav(e,bl,bl.findIndex(function(x){return x.k===b.gsk}),{
+ label:function(x){return x.k==="fix"?"Fixo":x.annual||!visibleYear?x.n:x.n+" "+visibleYear},
+ cardLabel:function(x){return x.annual&&!x.preview?GMonthNames[x.month]:x.n},
+ detail:function(x){return x.k==="fix"?"Valores fixos":x.preview?"Prévia pela agenda":"Competência"},
+ badge:function(){return ""},action:"Trocar competência do salário",prev:"Competência anterior",next:"Próxima competência",
+ dialog:"Escolher competência do salário",close:"Fechar lista de competências",
+ heading:"Salário"+(visibleYear?" · "+visibleYear:""),hint:"Escolha a competência",empty:"Nenhuma competência disponível nesta planilha.",
+ extra:function(x){return x.k==="fix"},pick:function(x){b.gsk=x.k;if(x.annual)b.salY=Number(x.year);else if(year&&x.k==="fix")b.salY=Number(year);Re()}
+});
 var B=bl.find(function(x){return x.k===b.gsk});
 if(!B)return void GINFO(e,"Esse mês ainda não está na aba Salário.");
 if(B.preview){

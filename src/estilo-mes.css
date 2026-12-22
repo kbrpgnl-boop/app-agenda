@@ -19,3 +19,7 @@
 #grid.month-roomy .num.td b{min-width:21px}
 #grid.month-roomy .month-chip{height:16px;min-height:16px;max-height:16px;line-height:14px;font-size:11.5px}
 @media(max-width:395px){#grid.month-roomy .month-shift{font-size:11px}}
+
+/* Eventos comuns podem usar a sobra da célula; plantões ficam em uma linha. */
+#grid .month-event.month-wrap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;height:26px;min-height:26px;max-height:26px}
+#grid.month-roomy .month-event.month-wrap{height:30px;min-height:30px;max-height:30px}

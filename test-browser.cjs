@@ -33,6 +33,21 @@ gridFinance[0]=["Categoria","Total","Cartão","","","","Restante","","Salário d
 gridFinance[1]=["","",100,"","","","R$ 900,00","","R$ 1000,00"];
 gridFinance[2]=["Alimentação","100,00","100,00"];
 const summary=[["Categoria","01/11 - 30/11","01/12 - 31/12","Total da categoria","Média"],["Alimentação","100,00","200,00","300,00","150,00"],["TOTAL GASTO","100,00","200,00","300,00","150,00"]];
+gridFinance[0][13]="Despesas efetivas fora da tabela principal";
+for(const [j,x] of ["Categoria","Descrição","Valor","Origem"].entries())gridFinance[1][13+j]=x;
+for(const [j,x] of ["Saúde","Pagamento fictício","40,00","Reserva"].entries())gridFinance[2][13+j]=x;
+gridFinance[39]=[];gridFinance[39][13]="TOTAL FORA DA TABELA";gridFinance[39][15]="40,00";gridFinance[40]=[];gridFinance[40][13]="TOTAL EFETIVO DO CICLO";gridFinance[40][15]="140,00";
+summary[39]=["Gastos efetivos consolidados"];
+summary[40]=["Categoria",...Array.from({length:12},(_,i)=>"Ciclo "+(i+1)),"Sem mês informado","Total anual","Média dos meses","% do total"];
+function efetivo(r,name,period,undated,total){
+ summary[r]=[name,period];summary[r][13]=undated;summary[r][14]=total;
+}
+efetivo(41,"Mercado","300,00","0","300,00");
+efetivo(78,"FIES","","40,00","40,00");
+efetivo(79,"TOTAL EFETIVO","300,00","40,00","340,00");
+efetivo(81,"Carro no consolidado","","","20,00");
+efetivo(82,"Carro na conferência pessoal (referência)","","","30,00");
+efetivo(83,"Diferença de escopo (consolidado − conferência)","","","-10,00");
 const shift={id:"test-shift",status:"confirmed",summary:"HC Campus",description:"P3",start:{dateTime:"2026-12-22T07:00:00-03:00"},end:{dateTime:"2026-12-22T19:00:00-03:00"},colorId:"11"};
 function serve(){return new Promise(resolve=>{
  const server=http.createServer((req,res)=>{
@@ -159,6 +174,10 @@ async function run(){
   assert((await page.locator("#app>header").boundingBox()).height<=60,"cabeçalho compacto da agenda");
   await nav("Salário").click();await active("Gastos");await visible(".gcurrent-period");await checkCompactFinance("Gastos");console.log("OK: login e agenda");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro 2026.*01\/12 – 31\/12.*Ciclo atual/i);
+  await visible("#sal .g-effective");
+  assert.match(await page.locator("#sal .g-effective").innerText(),/Gasto efetivo[\s\S]*140,00/);
+  assert.match(await page.locator("#sal .g-budget").innerText(),/900,00/);
+
   const shot=async name=>{
    if(process.env.AGENDA_TEST_SCREENSHOTS){
     const folder=process.env.AGENDA_TEST_SCREENSHOTS;
@@ -204,8 +223,11 @@ async function run(){
   await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
   assert.match(await financePeriod.textContent(),/Dezembro 2026/);
   await page.reload();await visible("#sal .gcurrent-period");await active("Salário");
-  await tab("Resumo").click();await active("Resumo");await checkCompactFinance("Resumo");await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
-  await page.reload();await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo");
+  await tab("Resumo").click();await active("Resumo");await checkCompactFinance("Resumo");await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
+  await visible("#sal .g-effective-annual");
+  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto efetivo[\s\S]*340,00[\s\S]*Sem mês informado[\s\S]*40,00/);
+  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Conferência pessoal/);
+  await page.reload();await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo");
   await nav("Salário").dblclick();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);noErr();
   console.log("OK: navegação financeira");await nav("Escala fixa").click();await visible("#fx .fxw");assert(await page.locator("#app>header #mt").isVisible());assert((await page.locator("#app>header").boundingBox()).height<=60,"cabeçalho compacto da escala fixa");assert.equal(await page.locator("#fx .fxw").count(),4);

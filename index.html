@@ -564,7 +564,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.22-34";
+var APPV="2026.12.22-35";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -1090,10 +1090,14 @@ window.addEventListener("online",function(){
 });
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
 var GReads=Object.create(null), GRetryAt=Object.create(null);
-function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T40":"A1:L70"}
+function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
  var key=GKey2(id,"read:"+tab+":"+rng);
- if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).then(function(o){
+ if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).catch(function(err){
+  var legacy=rng==="A1:T100"?"A1:T40":rng==="A1:Q70"?"A1:L70":null;
+  if(!legacy||!/exceeds grid limits|grid limits|limites da grade/i.test(String(err&&err.message||"")))throw err;
+  return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
+ }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
   return o;
  }).finally(function(){delete GReads[key]});
@@ -1297,6 +1301,145 @@ async function GEns(){
   if(GS.rev===rev){GS.busy=0;if("sal"===b.page)Re()}
  }
 }
+function GXNumber(D,r,c){
+ var s=Gf(D,r,c);
+ if(/^(?:R\$\s*)?[-–—]$/.test(s.trim()))return 0;
+ if(!/^[+-]?(?:R\$\s*)?[\d.,]+$/.test(s.trim()))return null;
+ var n=Ue(s);return Number.isFinite(n)?n:null
+}
+function GXMonthlyBase(D){
+ var cents=0,found=false;
+ for(var r=2;r<=41;r++){
+  var raw=Gf(D,r,1);if(!raw)continue;
+  var n=GXNumber(D,r,1);if(n===null)return null;
+  found=true;cents+=Math.round(n*100)
+ }
+ return found?cents/100:null
+}
+function GXMonthly(D){
+ if(Gf(D,0,13)!=="Despesas efetivas fora da tabela principal")return null;
+ var h=["Categoria","Descrição","Valor","Origem"];
+ if(h.some(function(x,i){return Gf(D,1,13+i)!==x})||Gf(D,39,13)!=="TOTAL FORA DA TABELA")return {invalid:true};
+ var rows=[];
+ for(var r=2;r<39;r++){
+  var c=Gf(D,r,13),d=Gf(D,r,14),o=Gf(D,r,16),v=GXNumber(D,r,15);
+  if(c||d||o||Gf(D,r,15)){if(!c||v===null)return {invalid:true};rows.push({c:c,d:d,o:o,v:v})}
+ }
+ var total=GXNumber(D,39,15),sum=rows.reduce(function(a,x){return a+Math.round(x.v*100)},0);
+ return total===null||Math.round(total*100)!==sum?{invalid:true}:{rows:rows,total:total,effective:Gf(D,40,13)==="TOTAL EFETIVO DO CICLO"?GXNumber(D,40,15):null};
+}
+function GXAnnual(D){
+ if(Gf(D,39,0)!=="Gastos efetivos consolidados")return null;
+ var h=["Sem mês informado","Total anual","Média dos meses","% do total"];
+ if(Gf(D,40,0)!=="Categoria"||h.some(function(x,i){return Gf(D,40,13+i)!==x}))return {invalid:true};
+ var rows=[],r;
+ for(r=41;r<Math.min(D.f.length,100);r++){
+  var label=Gf(D,r,0);
+  if(label==="TOTAL EFETIVO"||label==="TOTAL GASTO EFETIVO")break;
+  if(!label)continue;
+  var total=GXNumber(D,r,14);
+  if(total===null)return {invalid:true};
+  rows.push({n:label,v:total,undated:GXNumber(D,r,13),avg:GXNumber(D,r,15)});
+ }
+ if(r>=Math.min(D.f.length,100))return {invalid:true};
+ var total=GXNumber(D,r,14),undated=GXNumber(D,r,13),periods=[];
+ if(total===null||Math.round(total*100)!==rows.reduce(function(sum,x){return sum+Math.round(x.v*100)},0))return {invalid:true};
+ for(var c=1;c<=12;c++){
+  var l=Gf(D,40,c),v=GXNumber(D,r,c);
+  if(l)periods.push({label:l,value:v,note:v===null?"Sem valor apurado":""})
+ }
+ return {rows:rows,total:total,undated:undated,periods:periods,terminal:r}
+}
+function GXRow(box,title,money,detail){
+ var row=h("div","gcat"),rw=h("div","srw");
+ rw.append(h("span","",title),h("b","",ue(money)));row.appendChild(rw);
+ if(detail)row.appendChild(h("div","sm",detail));box.appendChild(row)
+}
+function GXReserveRows(D,rows){
+ if(!D.r)return [];
+ var formula=GRw(D,11,8).toUpperCase().replace(/\$/g,"").replace(/\s+/g,"");
+ var refs=new Set(),m=/^=SUM\(J(1[3-7]):J(1[3-7])\)$/.exec(formula);
+ if(m){for(var j=+m[1];j<=+m[2];j++)refs.add(j)}
+ else if(/^=J1[3-7](?:\+J1[3-7])*$/.test(formula)){
+  formula.match(/J1[3-7]/g).forEach(function(x){refs.add(+x.slice(1))})
+ }else return [];
+ // Só células J explicitamente somadas no total I12; nunca K:L nem origens de pagamentos canônicos.
+ var sources=new Set();
+ for(var r=2;r<39;r++){
+  var f=GRw(D,r,15).replace(/\$/g,"").toUpperCase(),m=/^=J(1[3-7])$/.exec(f);
+  if(m)sources.add(+m[1]);
+ }
+ return rows.filter(function(x){return x[2]===9&&refs.has(x[1]+1)&&!sources.has(x[1]+1)})
+}
+function GXAddPayment(box,D,tab){
+ if(!D.r||D.off||D.cc||!navigator.onLine||!D.sid||D.sid!==GID())return;
+ var add=h("button","btn2","+ Registrar pagamento fora da tabela");add.type="button";
+ add.onclick=function(){
+  GMod("Pagamento fora da tabela",["Categoria (ex.: FIES)","Descrição","Valor","Origem (ex.: Reserva ou Conta)"],async function(v){
+   var fresh=GS.d[tab];
+   if(!fresh||fresh!==D||GID()!==D.sid||!navigator.onLine)throw Error("Sincronize e abra o ciclo novamente.");
+   if([0,1,3].some(function(i){return !v[i]||v[i].length>140||/^[=+@'\-]/.test(v[i])}))throw Error("Preencha categoria, descrição e origem com texto simples.");
+   var amount=Gnum(v[2]);
+   if(!amount||!/^\d{1,9}(?:,\d{1,2})?$/.test(amount)||!(Ue(amount)>0))throw Error("Informe um valor positivo (ex.: 200,50).");
+   var row=-1;
+   for(var i=2;i<39;i++)if([13,14,15,16].every(function(c){return !Gf(D,i,c)&&!GRw(D,i,c)})){row=i;break}
+   if(row<0)throw Error("Não há uma linha livre no bloco.");
+   var vals=[v[0],v[1],amount,v[3]];
+   var ok=await GSave(vals.map(function(x,i){return {tab:tab,r:row,c:13+i,val:x,old:""}}),D.sid);
+   if(ok)wm("Pagamento registrado fora do orçamento do mês.");
+  })
+ };
+ box.appendChild(add)
+}
+function GXEffective(data,base){
+ if(!data||data.invalid)return null;
+ var derived=base===null?null:Math.round(base*100+data.total*100)/100;
+ if(data.effective!==null&&derived!==null&&Math.abs(data.effective-derived)>.005)return null;
+ return data.effective!==null?data.effective:derived
+}
+function GXExpenseCard(e,D,data,base,tab){
+ if(!data){if(D.cc||D.off)e.appendChild(h("p","sm","A cópia local não confirma se há despesas fora da tabela. Sincronize quando houver conexão."));return}
+ var box=h("div","sh g-effective");box.appendChild(h("h4","","Despesas fora da tabela principal"));
+ if(data.invalid)box.appendChild(h("p","sm","Não foi possível confirmar o bloco de despesas efetivas."));
+ else{
+  data.rows.forEach(function(x){GXRow(box,x.c,x.v,[x.d,x.o].filter(Boolean).join(" · "))});
+  GXRow(box,"Total fora da tabela",data.total);
+  var derived=base===null?null:Math.round(base*100+data.total*100)/100;
+  var effective=data.effective!==null?data.effective:derived;
+  if(data.effective!==null&&derived!==null&&Math.abs(data.effective-derived)>.005){
+   effective=null;box.appendChild(h("div","sm","O total efetivo não bate com a soma da tabela principal e das despesas adicionais."))
+  }
+  if(effective!==null)GXRow(box,"Gasto efetivo",effective,"Categorias da tabela principal + despesas fora da tabela. A base do ciclo pode incluir projeções.");
+  box.appendChild(h("div","sm","Não altera o saldo nem os totais do orçamento do mês."));GXAddPayment(box,D,tab)
+ }
+ e.appendChild(box)
+}
+function GXAnnualCard(e,D){
+ var data=GXAnnual(D);if(!data){if(D.cc||D.off)e.appendChild(h("p","sm","A cópia local ainda não confirma os gastos efetivos consolidados."));return}
+ var box=h("div","sh g-effective-annual");box.appendChild(h("h4","","Gastos efetivos consolidados"));
+ if(data.invalid)box.appendChild(h("p","sm","Não foi possível confirmar o consolidado efetivo."));
+ else{
+  GXRow(box,"Total gasto efetivo",data.total);
+  box.appendChild(h("p","sm","A base dos ciclos pode incluir projeções. O total não comprova que todos os valores foram pagos."));
+  if(data.undated!==null&&data.undated!==0)GXRow(box,"Sem mês informado",data.undated,"Incluído uma única vez no total anual, fora dos meses.");
+  data.rows.filter(function(x){return x.v!==0}).forEach(function(x){GXRow(box,x.n,x.v,x.undated?"Sem mês informado: "+ue(x.undated):"")});
+  if(data.terminal===79&&
+    Gf(D,81,0)==="Carro no consolidado"&&Gf(D,82,0)==="Carro na conferência pessoal (referência)"&&
+    Gf(D,83,0)==="Diferença de escopo (consolidado − conferência)"){
+   var c=GXNumber(D,81,14),ref=GXNumber(D,82,14),delta=GXNumber(D,83,14);
+   if(c!==null&&ref!==null&&delta!==null&&Math.round((c-ref)*100)===Math.round(delta*100)){
+    box.appendChild(h("h5","","Conferência pessoal · Carro"));
+    GXRow(box,"Carro no consolidado",c);
+    GXRow(box,"Carro na conferência pessoal",ref,"Referência da aba Investimento. Não somada no total acima.");
+    GXRow(box,"Diferença de escopo",delta,"Consolidado − conferência pessoal. Isso não indica pagamento duplicado.");
+   }
+  }
+  if(data.periods.length){
+   var strip=h("div");strip.style.overflowX="auto";strip.appendChild(GStripR(data.periods));box.appendChild(strip)
+  }
+ }
+ e.appendChild(box)
+}
 function GNorm(s){return String(s||"").trim().toLowerCase()}
 function GIC(D,c){var n=Gf(D,0,c);return!!n&&!/^sal[aá]rio/i.test(n)}
 function GFind(D,lab,c0,c1,r0){for(var r=r0||0;r<D.f.length;r++)for(var c=c0;c<=c1;c++)if(GNorm(Gf(D,r,c))===lab)for(var k=1;k<=3;k++){var x=Gf(D,r+k,c);if(""!==x&&!isNaN(Ue(x)))return{r:r+k,c:c,v:x}}return null}
@@ -1351,12 +1494,14 @@ function GVG(e){var mt=GS.mt||[],tab=GS.tab,D=GS.d[tab],i=mt.findIndex(function(
  heading:String(GS.title||"").trim()||"Gastos",hint:"Escolha pelo mês de encerramento do ciclo",empty:"Nenhum ciclo disponível nesta planilha.",
  extra:function(x){return x.pad},reverse:true,pick:function(x){GS.tab=x.t;Re()}
 });if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);
-var rest=GFind(D,"restante",6,11),sal=GFind(D,"salário do mês",6,11),gt=GFind(D,"gasto total",6,11),dd=GFind(D,"dias restantes",6,11),pd=GFind(D,"restante por dia",6,11)||GFind(D,"valor por dia",6,11),pv=GFind(D,"previsão gastos",6,11);if(rest){var o=h("div","sh g-budget");o.appendChild(h("h4","","Resumo do ciclo"));var hc=h("div","gchips g-budget-grid"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};var xr=h("div");xr.appendChild(h("small","","Restante do mês"));var br=h("b");br.appendChild(GVal(D,tab,rest.r,rest.c,"Restante",!0));xr.appendChild(br);var s2=Gf(D,1,8),sv=s2&&!isNaN(Ue(s2))?s2:sal?sal.v:null;sv!=null&&hp("Salário",Gm(sv));gt&&hp("Gasto",Gm(gt.v));hc.appendChild(xr);var resta=GFind(D,"resta",6,11);resta&&hp("Resta",Gm(resta.v));pv&&hp("Previsão de gastos",Gm(pv.v));dd&&hp("Dias restantes",String(dd.v));[["Extra","extra"],["Extra 2","extra 2"]].forEach(function(p){var f=GFind(D,p[1],6,11);f&&hp(p[0],Gm(f.v))});var fq=GFind(D,"falta",6,11);if(fq){var xf=h("div");xf.appendChild(h("small","","Falta"));var bf=h("b");bf.appendChild(GVal(D,tab,fq.r,fq.c,"Falta",!0));xf.appendChild(bf);hc.appendChild(xf)}var ec=GFind(D,"em conta",6,11);if(ec){var xe=h("div");xe.appendChild(h("small","","Em conta"));var be=h("b");be.appendChild(GVal(D,tab,ec.r,ec.c,"Em conta",!0));xe.appendChild(be);hc.appendChild(xe)}hc.children.length&&o.appendChild(hc);e.appendChild(o)}
+var gx=GXMonthly(D),gxBase=gx?GXMonthlyBase(D):null;
+var rest=GFind(D,"restante",6,11),sal=GFind(D,"salário do mês",6,11),gt=GFind(D,"gasto total",6,11),dd=GFind(D,"dias restantes",6,11),pd=GFind(D,"restante por dia",6,11)||GFind(D,"valor por dia",6,11),pv=GFind(D,"previsão gastos",6,11);if(rest){var o=h("div","sh g-budget");o.appendChild(h("h4","","Resumo do ciclo"));var hc=h("div","gchips g-budget-grid"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};var xr=h("div");xr.appendChild(h("small","","Restante do mês"));var br=h("b");br.appendChild(GVal(D,tab,rest.r,rest.c,"Restante",!0));xr.appendChild(br);var s2=Gf(D,1,8),sv=s2&&!isNaN(Ue(s2))?s2:sal?sal.v:null;sv!=null&&hp("Salário",Gm(sv));gt&&hp(gx?"Gasto do orçamento":"Gasto",Gm(gt.v));hc.appendChild(xr);var resta=GFind(D,"resta",6,11);resta&&hp("Resta",Gm(resta.v));pv&&hp("Previsão de gastos",Gm(pv.v));dd&&hp("Dias restantes",String(dd.v));[["Extra","extra"],["Extra 2","extra 2"]].forEach(function(p){var f=GFind(D,p[1],6,11);f&&hp(p[0],Gm(f.v))});var fq=GFind(D,"falta",6,11);if(fq){var xf=h("div");xf.appendChild(h("small","","Falta"));var bf=h("b");bf.appendChild(GVal(D,tab,fq.r,fq.c,"Falta",!0));xf.appendChild(bf);hc.appendChild(xf)}var ec=GFind(D,"em conta",6,11);if(ec){var xe=h("div");xe.appendChild(h("small","","Em conta"));var be=h("b");be.appendChild(GVal(D,tab,ec.r,ec.c,"Em conta",!0));xe.appendChild(be);hc.appendChild(xe)}if(gx&&!gx.invalid){var eff=GXEffective(gx,gxBase);if(eff!==null){hp("Gasto efetivo",ue(eff));hp("Fora da tabela",ue(gx.total))}}hc.children.length&&o.appendChild(hc);e.appendChild(o)}
 var cd=[];for(var c=2;c<=6;c++){var nm=Gf(D,0,c);nm&&GIC(D,c)&&cd.push([nm,Gf(D,1,c)])}if(cd.length){var ch=h("div","gchips");cd.forEach(function(p){var x=h("div");x.appendChild(h("small","",p[0]));x.appendChild(h("b","",Gm(p[1])));ch.appendChild(x)});var cbx=h("div","sh");cbx.appendChild(h("h4","","Gastos por cartão"));cbx.appendChild(ch);e.appendChild(cbx)}
 var cats=[],zer=[],mx=0;for(var r=2;r<D.f.length;r++){var nm2=Gf(D,r,0);if(!nm2)break;if(D.r&&!/^[=+]\s*C\d+/i.test(Gr(D,r,1)))break;var tv=Ue(Gf(D,r,1)),ct={r:r,n:nm2,v:isNaN(tv)?0:tv};if(ct.v>0){cats.push(ct);mx=Math.max(mx,ct.v)}else zer.push(ct)}var cs2="";try{cs2=localStorage.getItem("gcs")}catch(z){}var al=cs2==="a";cats.sort(function(a,c){return al?a.n.trim().localeCompare(c.n.trim(),"pt"):c.v-a.v});
 function cat(ct){var bt=h("button","gcat"),rw=h("div","srw"),nm3=h("span","",ct.n.trim());rw.appendChild(nm3);rw.appendChild(h("b","",ct.v?ue(ct.v):"–"));bt.appendChild(rw);var pr=[];for(var c=2;c<=6;c++){var x=Ue(Gf(D,ct.r,c));x>0&&GIC(D,c)&&pr.push(Gf(D,0,c)+" "+Gf(D,ct.r,c))}pr.length&&bt.appendChild(h("div","sm",pr.join(" · ")));if(ct.v&&mx){var br=h("div","gbar");br.style.width=Math.max(4,ct.v/mx*100)+"%";br.style.opacity=String(.25+.75*ct.v/mx);bt.appendChild(br)}bt.onclick=function(){var fl=[];for(var c=2;c<=6;c++)Gf(D,0,c)&&GIC(D,c)&&fl.push({lab:Gf(D,0,c),tab:tab,r:ct.r,c:c,raw:Gr(D,ct.r,c),ro:Gcalc(D,ct.r,c)&&D.r});GEd(ct.n.trim()+" · "+(cur?GTL(cur):""),fl)};return bt}
 var cb=h("div","sh");var h4c=h("h4","","Gastos por categoria"),sb=h("button","gsb",al?"A–Z ⇅":"R$ ⇅");sb.onclick=function(ev){ev.stopPropagation();try{localStorage.setItem("gcs",al?"v":"a")}catch(z){}Re()};h4c.appendChild(sb);cb.appendChild(h4c);cb.appendChild(h("div","gcategory-hint","Toque em uma categoria para editar"));cats.forEach(function(ct){cb.appendChild(cat(ct))});cats.length||cb.appendChild(h("div","sm","Nenhum gasto neste ciclo."));if(zer.length){var dt=document.createElement("details"),sm=document.createElement("summary");sm.textContent="Sem gasto ("+zer.length+")";sm.className="gsm";dt.appendChild(sm);zer.forEach(function(ct){dt.appendChild(cat(ct))});cb.appendChild(dt)}GCA(cb,D,tab);e.appendChild(cb);GSTAT(e,D,tab,"Salário e contas",[["salário do mês","Salário do mês"],["fixo mensal","Fixo mensal"],["essencial","Essencial"],["gasto total","Gasto total"],["fatura atual","Fatura atual"],["fatura prévia","Fatura prévia"],["compras","Compras"],["pj","PJ"]]);GSTAT(e,D,tab,"Conta",[["trabalho","Trabalho"],["falta","Falta"],["extra","Extra"],["extra 2","Extra 2"],["resta","Resta"]]);GSTAT(e,D,tab,"Ritmo",[["previsão gastos","Previsão gastos"],["dias restantes","Dias restantes","n"],["restante por dia","Restante por dia"],["valor por dia","Valor por dia"],["restante por semana","Restante por semana"]]);
-var rv=[];for(var r2=10;r2<=17;r2++)[[8,9],[10,11]].forEach(function(p){var lb=Gf(D,r2,p[0]),vl=Gf(D,r2,p[1]);lb&&!isNaN(Ue(vl))&&isNaN(Ue(lb))&&!/^reserva/i.test(lb)&&rv.push([lb,r2,p[1]])});if(rv.length){var rb=h("div","sh");rb.appendChild(h("h4","","Reserva (uso futuro)"));rv.forEach(function(p){GRow(rb,D,tab,p[0],p[1],p[2],!0)});GRA(rb,D,tab,rv);e.appendChild(rb)}
+GXExpenseCard(e,D,gx,gxBase,tab);
+var rv=[];for(var r2=10;r2<=17;r2++)[[8,9],[10,11]].forEach(function(p){var lb=Gf(D,r2,p[0]),vl=Gf(D,r2,p[1]);lb&&!isNaN(Ue(vl))&&isNaN(Ue(lb))&&!/^reserva/i.test(lb)&&rv.push([lb,r2,p[1]])});if(gx)rv=GXReserveRows(D,rv);if(rv.length){var rb=h("div","sh");rb.appendChild(h("h4","",gx?"Reserva programada":"Reserva (uso futuro)"));rv.forEach(function(p){GRow(rb,D,tab,p[0],p[1],p[2],!0)});if(!gx)GRA(rb,D,tab,rv);e.appendChild(rb)}
 var as=null;for(var r3=30;r3<D.f.length;r3++)if("assinaturas"===GNorm(Gf(D,r3,8))){as=r3;break}if(as!=null){var ab=h("div","sh");ab.appendChild(h("h4","","Assinaturas"));GRow(ab,D,tab,"Total",as,9,!0);var arw=[];for(var q=as+1;q<D.f.length&&Gf(D,q,8);q++)arw.push(q);arw.slice().sort(function(a,b){return Gf(D,a,8).localeCompare(Gf(D,b,8),"pt-BR",{sensitivity:"base",numeric:true})||a-b}).forEach(function(r){GRow(ab,D,tab,Gf(D,r,8),r,9,!0,!0)});GLA(ab,D,tab,as,8,9,arw);e.appendChild(ab)}
 var fl0=null;for(var r4=20;r4<D.f.length;r4++)if("falta"===GNorm(Gf(D,r4,2))){fl0=r4;break}if(fl0!=null){var fb=h("div","sh");fb.appendChild(h("h4","","Falta pagar da fatura · toque no cartão para abater o já pago"));GRow(fb,D,tab,"Total",fl0,3,!0);var frw=[];for(var q2=fl0+1;q2<D.f.length&&Gf(D,q2,2);q2++){GFat(fb,D,tab,q2);frw.push(q2)}GLA(fb,D,tab,fl0,2,3,frw);e.appendChild(fb)}
 GColl(e);e.appendChild(h("div","sm",(GS.busy?"Atualizando… ":"")+"Os totais e fórmulas continuam calculados pela planilha. Campos com sublinhado pontilhado são editáveis.")).style.cssText="font-size:12px;color:var(--mut);padding:2px 4px"}
@@ -1397,14 +1542,14 @@ function GStripR(items){
  });
  return w;
 }
-function GVR(e){var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);var rows=D.f||[],hIdx=-1;for(var i=0;i<rows.length;i++){if(Gf(D,i,0)==="Categoria"){hIdx=i;break}}if(hIdx<0)return void GINFO(e,'Não encontrei a aba "Resumo Gastos" nesse formato.');var totC=-1;for(var c=1;c<30;c++)if(/^Total da categoria/i.test(Gf(D,hIdx,c))){totC=c;break}if(totC<0)return void GINFO(e,'Não encontrei as colunas de total/média na aba "Resumo Gastos".');var avgC=totC+1,pctC=totC+2;var pcols=[];for(var c=1;c<totC;c++)Gf(D,hIdx,c)&&pcols.push(c);var labs=pcols.map(function(c){return Gf(D,hIdx,c)});var cats=[],totRow=-1;for(var r=hIdx+1;r<rows.length;r++){var nm=Gf(D,r,0);if(!nm)continue;if(/^TOTAL GASTO/i.test(nm)){totRow=r;break}var tot=Ue(Gf(D,r,totC)),med=Ue(Gf(D,r,avgC));cats.push({n:nm,tot:isNaN(tot)?0:tot,med:isNaN(med)?0:med,pct:Gf(D,r,pctC)})}var mode="tot"===b.rmode?"tot":"med";cats.sort(function(x,y){return y[mode]-x[mode]});var gTot=totRow>=0?Ue(Gf(D,totRow,totC)):NaN,gMed=totRow>=0?Ue(Gf(D,totRow,avgC)):NaN;var sumBox=h("div","sh");sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","","Resumo"));var hc=h("div","gchips"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};isNaN(gTot)||hp("Total (12 períodos)",ue(gTot));isNaN(gMed)||hp("Média mensal",ue(gMed));sumBox.appendChild(hc);e.appendChild(sumBox);if(totRow>=0){
+function GVR(e){var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);var gxAnnual=GXAnnual(D);GXAnnualCard(e,D);var rows=D.f||[],hIdx=-1;for(var i=0;i<rows.length;i++){if(Gf(D,i,0)==="Categoria"){hIdx=i;break}}if(hIdx<0)return void GINFO(e,'Não encontrei a aba "Resumo Gastos" nesse formato.');var totC=-1;for(var c=1;c<30;c++)if(/^Total da categoria/i.test(Gf(D,hIdx,c))){totC=c;break}if(totC<0)return void GINFO(e,'Não encontrei as colunas de total/média na aba "Resumo Gastos".');var avgC=totC+1,pctC=totC+2;var pcols=[];for(var c=1;c<totC;c++)Gf(D,hIdx,c)&&pcols.push(c);var labs=pcols.map(function(c){return Gf(D,hIdx,c)});var cats=[],totRow=-1;for(var r=hIdx+1;r<rows.length;r++){var nm=Gf(D,r,0);if(!nm)continue;if(/^TOTAL GASTO/i.test(nm)){totRow=r;break}var tot=Ue(Gf(D,r,totC)),med=Ue(Gf(D,r,avgC));cats.push({n:nm,tot:isNaN(tot)?0:tot,med:isNaN(med)?0:med,pct:Gf(D,r,pctC)})}var mode="tot"===b.rmode?"tot":"med";cats.sort(function(x,y){return y[mode]-x[mode]});var gTot=totRow>=0?Ue(Gf(D,totRow,totC)):NaN,gMed=totRow>=0?Ue(Gf(D,totRow,avgC)):NaN;var sumBox=h("div","sh");sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","",gxAnnual?"Resumo da tabela principal":"Resumo"));var hc=h("div","gchips"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};isNaN(gTot)||hp("Total (12 períodos)",ue(gTot));isNaN(gMed)||hp("Média mensal",ue(gMed));sumBox.appendChild(hc);e.appendChild(sumBox);if(totRow>=0){
  var source=GRPeriodSource(D),items=pcols.map(function(c,j){return GRPeriodRow(labs[j],Ue(Gf(D,totRow,c)),source)});
  var pbox=h("div","sh");pbox.style.whiteSpace="normal";pbox.style.overflowX="auto";
- pbox.appendChild(h("h4","","Total por período"));
+ pbox.appendChild(h("h4","",gxAnnual?"Total por período (tabela principal)":"Total por período"));
  if(source&&source.cached)pbox.appendChild(h("div","sm","Abas conforme a última lista salva."));
  else if(!source)pbox.appendChild(h("div","sm","Não foi possível confirmar quais abas existem para estes períodos."));
  pbox.appendChild(GStripR(items));e.appendChild(pbox)
-}var cb=h("div","sh");cb.style.whiteSpace="normal";var hdr=h("div");hdr.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px";var ht=h("h4","","Por categoria");ht.style.margin="0";hdr.appendChild(ht);var tg=h("div");tg.style.cssText="display:flex;gap:6px";var bT=h("button","gsb","Total"),bM=h("button","gsb","Média");bT.style.marginLeft="0";bM.style.marginLeft="0";bT.style.opacity="tot"===mode?"1":".5";bM.style.opacity="med"===mode?"1":".5";bT.onclick=function(){b.rmode="tot",Re()};bM.onclick=function(){b.rmode="med",Re()};tg.appendChild(bT);tg.appendChild(bM);hdr.appendChild(tg);cb.appendChild(hdr);var sp=h("div");sp.style.height="6px";cb.appendChild(sp);var cmx=Math.max.apply(null,cats.map(function(x){return x[mode]}))||1;cats.forEach(function(ct){if(!ct.med&&!ct.tot)return;var row=h("div","gcat"),rw=h("div","srw");rw.appendChild(h("span","",ct.n));rw.appendChild(h("b","",ue(ct[mode])));row.appendChild(rw);var other="tot"===mode?("Média "+ue(ct.med)):("Total "+ue(ct.tot));row.appendChild(h("div","sm",other+(ct.pct?" · "+ct.pct+" do gasto médio":"")));var br=h("div","gbar");br.style.width=Math.max(4,ct[mode]/cmx*100)+"%";br.style.opacity=String(.25+.75*ct[mode]/cmx);row.appendChild(br);cb.appendChild(row)});e.appendChild(cb)}
+}var cb=h("div","sh");cb.style.whiteSpace="normal";var hdr=h("div");hdr.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px";var ht=h("h4","",gxAnnual?"Por categoria (tabela principal)":"Por categoria");ht.style.margin="0";hdr.appendChild(ht);var tg=h("div");tg.style.cssText="display:flex;gap:6px";var bT=h("button","gsb","Total"),bM=h("button","gsb","Média");bT.style.marginLeft="0";bM.style.marginLeft="0";bT.style.opacity="tot"===mode?"1":".5";bM.style.opacity="med"===mode?"1":".5";bT.onclick=function(){b.rmode="tot",Re()};bM.onclick=function(){b.rmode="med",Re()};tg.appendChild(bT);tg.appendChild(bM);hdr.appendChild(tg);cb.appendChild(hdr);var sp=h("div");sp.style.height="6px";cb.appendChild(sp);var cmx=Math.max.apply(null,cats.map(function(x){return x[mode]}))||1;cats.forEach(function(ct){if(!ct.med&&!ct.tot)return;var row=h("div","gcat"),rw=h("div","srw");rw.appendChild(h("span","",ct.n));rw.appendChild(h("b","",ue(ct[mode])));row.appendChild(rw);var other="tot"===mode?("Média "+ue(ct.med)):("Total "+ue(ct.tot));row.appendChild(h("div","sm",other+(ct.pct?" · "+ct.pct+" do gasto médio":"")));var br=h("div","gbar");br.style.width=Math.max(4,ct[mode]/cmx*100)+"%";br.style.opacity=String(.25+.75*ct[mode]/cmx);row.appendChild(br);cb.appendChild(row)});e.appendChild(cb)}
 function GColl(e){if(!document.getElementById("gcss")){var cs=document.createElement("style");cs.id="gcss";cs.textContent=".gh{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none}.gch{flex:none;width:30px;height:30px;border-radius:50%;background:var(--chip,#eee);display:grid;place-items:center;font-size:15px;line-height:1}.sh.gcl .gh{margin-bottom:0}";document.head.appendChild(cs)}var st={};try{st=JSON.parse(localStorage.getItem("gcol")||"{}")}catch(z){}[].forEach.call(e.querySelectorAll(":scope > .sh"),function(bx){var hd=bx.firstChild;if(!hd||"H4"!==hd.tagName)return;var key=hd.textContent.split(" · ")[0].trim(),body=h("div","gcb");while(hd.nextSibling)body.appendChild(hd.nextSibling);bx.appendChild(body);hd.classList.add("gh");var ch=h("span","gch","▾");ch.setAttribute("role","button");ch.setAttribute("aria-label","Mostrar ou esconder");hd.appendChild(ch);function ap(){var c=!!st[key];body.style.display=c?"none":"";bx.classList.toggle("gcl",c);ch.textContent=c?"▸":"▾"}ap();hd.onclick=function(){if(st[key])delete st[key];else st[key]=1;try{localStorage.setItem("gcol",JSON.stringify(st))}catch(z){}ap()}})}
 function GFat(box,D,tab,r){var raw=Gr(D,r,3),m=/^=([A-Z]+\d+)-(.+)$/.exec(raw||""),x=h("div","srw sub");x.appendChild(h("span","",Gf(D,r,2)));var bb=h("b"),s=h("span","",Gm(Gf(D,r,3)));if(D.r&&m){s.className="ged";s.onclick=function(){GEd(Gf(D,r,2)+" · já pago",[{lab:"Já pago da fatura (abate do total)",tab:tab,r:r,c:3,raw:m[2],pre:"="+m[1]+"-",full:raw}])}}else s.onclick=function(){wm("Calculado pela planilha, não dá para editar aqui")};bb.appendChild(s);x.appendChild(bb);box.appendChild(x)}
 function GPref(id){

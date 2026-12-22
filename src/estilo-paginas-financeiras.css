@@ -16,3 +16,6 @@
 .gla button{padding:10px;font-size:14px}.gadd input{flex:1}.gadd button{padding:0 16px;border-radius:10px;background:var(--chip);font-weight:700;font-size:18px}.gact{display:flex;gap:8px;margin-top:16px}.gact button{flex:1;padding:13px;border-radius:12px;background:var(--chip);font-weight:600}.gact .pri{background:var(--fg);color:var(--bg)}.gact button:disabled{opacity:.5}.gag{display:block;font-size:11px;color:var(--mut)}.gag.d{color:var(--red);font-weight:600}.gtt{cursor:pointer}.gtabit{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 2px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}.gtabit:last-child{border-bottom:0}.gtabit.on span{font-weight:600}.gtabit small{color:var(--mut);font-size:12px}
 /* Compact the fixed-schedule summary above the grid without changing data. */
 .pgfx .fxh{margin:7px 0 6px}
+
+/* Controles secundários compactos, mantendo área de toque acessível. */
+.gact.gla{justify-content:flex-end;gap:4px;margin-top:8px}.gact.gla button,.gx-add-payment{flex:0 0 auto;min-height:44px;min-width:44px;padding:5px 9px;background:transparent;border-radius:9px;font-size:13px;font-weight:600;color:var(--mut)}.gact.gla button:active,.gx-add-payment:active{background:var(--chip);color:var(--fg)}.gx-add-payment{display:block;margin:4px 0 0 auto}

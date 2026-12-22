@@ -83,7 +83,7 @@ async function GEns(){
    if(GID()!==id||GS.rev!==rev)return;
    GS.title=o.title||"";GS.tabs=o.titles||[];GS.tabsC=0;GS.resMetaSid=id;GS.resMetaAt=Date.now();GS.resMetaCached=cachedMeta;GLn(id,GS.title);
 
-   GS.mt=GMT(GS.tabs,GS.title);GS.tab||(GS.tab=(GS.mt.cur||{}).t||"");
+   GS.mt=GMT(GS.tabs,GS.title);NavPickCycle();
   }
   tab=sal?"Salário":res?"Resumo Gastos":GS.tab;
   if(tab){

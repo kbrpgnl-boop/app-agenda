@@ -349,24 +349,45 @@ async function rT(bd){rS(bd);var out=el("div","bc","Testando…"),L=[];bd.append
  var k=localStorage.getItem("bk");add("chave guardada: "+(k?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
  for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}
  try{await fetch(API+"/ping",{mode:"no-cors"});add("1) acesso simples ao servidor: OK")}catch(e){add("1) acesso simples: FALHOU ("+e.name+": "+e.message+")")}
- try{var r=await fetch(API+"/ping",{headers:{"X-Key":k||"x"}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
+ try{var r=await fetch(API+"/ping",{headers:{"X-Key":k||"x","X-Dev":window.__dv()}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
  try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
  try{await fetch("http://localhost:8765/ping",{mode:"no-cors"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
  add("fim do teste")}
 async function rA(bd){
- bd.appendChild(el("div","bm","Aparelhos que já usaram a chave. Remover bloqueia o aparelho: ele volta ao login Google. Quem limpar os dados do navegador aparece como aparelho novo; o corte total é trocar a chave."));
+ bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
  var out=el("div");bd.appendChild(out);
  var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{await api("/app/trocar-chave",{method:"POST"});localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
  function bt(txt,fn){var b=el("button","bx",txt);b.style.cssText="padding:9px;font-size:14px;margin:0;flex:1";b.onclick=fn;return b}
  async function post(o){await api("/app/aparelhos",{method:"POST",body:JSON.stringify(o)})}
- async function load(){out.textContent="";try{var j=await api("/app/aparelhos");if(!j.itens.length){out.appendChild(el("div","bm","Nenhum aparelho registrado ainda."));return}
+ function aprovar(){
+  out.textContent="";var c=el("div","bc","");out.appendChild(c);
+  var titulo=el("div",null,"Autorizar este aparelho");titulo.style.fontWeight="700";c.appendChild(titulo);
+  c.appendChild(el("div","bm","Solicite o código e confira a mensagem do seu bot no Telegram. Só você deve digitá-lo aqui."));
+  var aviso=el("div","bm","");var pedir=el("button","bx","Solicitar código no Telegram");
+  var entrada=el("input");entrada.type="text";entrada.inputMode="numeric";entrada.autocomplete="one-time-code";entrada.maxLength=8;entrada.placeholder="Código de 8 dígitos";entrada.setAttribute("aria-label","Código de aprovação");entrada.style.cssText="display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;border:1px solid var(--line,#aaa);border-radius:12px;font-size:18px;background:var(--bg,#fff);color:inherit";
+  var confirmar=el("button","bx","Autorizar aparelho");var ocup=0;
+  async function enviar(acao){
+   if(ocup)return;if(acao==="confirmar"&&!/^\d{8}$/.test(entrada.value.trim())){aviso.textContent="Digite os 8 dígitos recebidos.";return}
+   ocup=1;pedir.disabled=confirmar.disabled=true;aviso.textContent=acao==="solicitar"?"Solicitando…":"Validando…";
+   try{
+    var payload={acao:acao};if(acao==="confirmar")payload.codigo=entrada.value.trim();
+    var r=await api("/app/aprovacao-aparelho",{method:"POST",body:JSON.stringify(payload),cache:"no-store"});
+    if(r.estado==="aprovado"){entrada.value="";if(window.__googleMode)window.__googleMode(window.__googleMode());wm("Aparelho autorizado.",1);await load()}
+    else{aviso.textContent="Confira o Telegram. O código é válido por 10 minutos.";entrada.focus()}
+   }catch(e){aviso.textContent=e.message}
+   finally{ocup=0;pedir.disabled=confirmar.disabled=false}
+  }
+  pedir.onclick=function(){enviar("solicitar")};confirmar.onclick=function(){enviar("confirmar")};
+  c.appendChild(pedir);c.appendChild(entrada);c.appendChild(confirmar);c.appendChild(aviso)
+ }
+ async function load(){out.textContent="";try{var j=await api("/app/aparelhos",{force:1,strict:1,cache:"no-store"});tk.style.display="";if(!j.itens.length){out.appendChild(el("div","bm","Nenhum aparelho registrado ainda."));return}
   j.itens.forEach(function(it){var d=new Date(it.visto*1000),c=el("div","bc",""),t1=el("div",null,it.nome+(it.eu?" (este aparelho)":"")+(it.bloqueado?" — REMOVIDO":""));t1.style.fontWeight="700";
    c.appendChild(t1);c.appendChild(el("div","bm",it.tipo+" · "+(it.via==="internet"?"internet":"rede local")+" · visto "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes())));
    var r=el("div");r.style.cssText="display:flex;gap:8px;margin-top:6px";
    r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{await post({id:it.id,nome:n.trim()});if(it.eu)localStorage.setItem("dn",n.trim().slice(0,40))}catch(e){wm(e.message,1)}load()}));
    if(it.bloqueado)r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}));
    else if(!it.eu)r.appendChild(bt("Remover",async function(){if(!confirm("Remover "+it.nome+"? Ele perde o acesso pelo bot."))return;try{await post({id:it.id,bloqueado:true})}catch(e){wm(e.message,1)}load()}));
-   c.appendChild(r);out.appendChild(c)})}catch(e){out.appendChild(el("div","bm",e.message))}}
+   c.appendChild(r);out.appendChild(c)})}catch(e){if(e.code==="aprovacao_necessaria"){tk.style.display="none";aprovar()}else out.appendChild(el("div","bm",e.message))}}
  load()}
 var HJ=null,HJt=0,hojeVisto=0;
 async function hojeCarrega(f){if(!localStorage.getItem("bk"))return;if(f||!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje",f?{force:1}:null);HJt=Date.now()}catch(e){HJ=null}}

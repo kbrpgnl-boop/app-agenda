@@ -1,0 +1,15 @@
+
+.gpending-row{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;padding:0 10px;min-width:0}
+.gpending-row[hidden],.gpending-dialog[hidden]{display:none}
+.gpending-chip{display:inline-flex;align-items:center;gap:7px;min-height:44px;max-width:100%;font-size:13px;font-weight:650;padding:0 4px;color:var(--fg);text-align:left}
+.gpending-chip>span{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--chip)}
+.gpending-chip svg{flex:none;width:16px;height:16px}
+.gpending-chip:focus-visible,.gpending-dialog button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.gpending-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gpending-dialog{box-sizing:border-box;width:min(calc(100% - 24px),420px);max-height:80vh;max-height:80dvh;padding:18px;overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--sheet);color:var(--fg);overflow-wrap:anywhere}
+.gpending-dialog::backdrop{background:rgba(0,0,0,.45)}
+.gpending-dialog h2{font-size:19px;margin:0 0 12px}
+.gpending-dialog p{font-size:14px;margin:10px 0}
+.gpending-dialog ul{margin:0;padding-inline-start:20px;font-size:14px}
+.gpending-dialog li{padding:4px 0}
+.gpending-dialog button{min-height:44px;padding:6px 13px;background:var(--chip);color:var(--fg);border-radius:11px;font-weight:650}

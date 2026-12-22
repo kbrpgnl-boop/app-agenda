@@ -1,0 +1,104 @@
+function GCycleLabel(x){
+ if(!x||x.gen||x.pad||!/^20\d{2}-(0[1-9]|1[0-2])-\d{2}$/.test(x.e||""))return x?GTL(x):"";
+ return GMonthNames[Number(x.e.slice(5,7))-1]
+}
+function GCycleRange(x){
+ if(!x||x.gen||x.pad)return "";
+ var a=x.a,z=x.z;
+ if(x.s&&x.e&&x.s.slice(0,4)!==x.e.slice(0,4))a+="/"+x.s.slice(2,4);
+ return a+" – "+z
+}
+function GTabs(){
+ var list=GS.mt||[],m=h("div","gmod gcycle-modal"),bx=h("div","gcycle-sheet");m.appendChild(bx);
+ m.setAttribute("role","presentation");bx.setAttribute("role","dialog");bx.setAttribute("aria-modal","true");bx.setAttribute("aria-label","Escolher ciclo de gastos");
+ var prev=document.activeElement,close=h("button","gcycle-close","×"),head=h("div","gcycle-head"),title=h("div");
+ function dismiss(refocus){m.remove();if(refocus&&prev&&prev.isConnected&&prev.focus)prev.focus()}
+ m.onclick=function(ev){if(ev.target===m)dismiss(true)};
+ bx.onkeydown=function(ev){if(ev.key==="Escape"){ev.preventDefault();dismiss(true)}};
+ var plan=String(GS.title||"").trim();
+ title.appendChild(h("h3","",plan||"Gastos"));
+ title.appendChild(h("p","gcycle-hint","Escolha pelo mês de encerramento do ciclo"));
+ close.type="button";close.setAttribute("aria-label","Fechar lista de ciclos");close.onclick=function(){dismiss(true)};head.appendChild(title);head.appendChild(close);bx.appendChild(head);
+ var grid=h("div","gcycle-grid");
+ list.filter(function(x){return !x.pad}).slice().reverse().forEach(function(x){
+  var selected=x.t===GS.tab,current=x===list.cur;
+  var bt=h("button","gcycle-card"+(selected?" on":"")+(current?" current":"")),top=h("div","gcycle-top");
+  bt.type="button";bt.setAttribute("aria-pressed",String(selected));
+  bt.setAttribute("aria-label",GCycleLabel(x)+(GCycleRange(x)?", "+GCycleRange(x):"")+(current?", ciclo atual":"")+(selected?", selecionado":""));
+  top.appendChild(h("strong","",GCycleLabel(x)));top.appendChild(h("span","gcycle-check",selected?"✓":""));
+  bt.appendChild(top);var r=GCycleRange(x);if(r)bt.appendChild(h("small","gcycle-range",r));
+  if(current)bt.appendChild(h("span","gcycle-badge","Atual"));
+  bt.onclick=function(){GS.tab=x.t;dismiss(false);Re()};grid.appendChild(bt);
+ });
+ if(!grid.children.length)grid.appendChild(h("p","gcycle-hint","Nenhum ciclo disponível nesta planilha."));
+ bx.appendChild(grid);
+ var footer=h("div","gcycle-footer");
+ list.filter(function(x){return x.pad}).forEach(function(x){var selected=x.t===GS.tab,bt=h("button","gcycle-option"+(selected?" on":""),selected?"✓ Gastos padrão":"Gastos padrão");bt.type="button";bt.setAttribute("aria-pressed",String(selected));bt.onclick=function(){GS.tab=x.t;dismiss(false);Re()};footer.appendChild(bt)});
+ var change=h("button","gcycle-option gcycle-change","Trocar planilha / ano");change.type="button";change.onclick=function(){dismiss(false);b.gchg=1;Re()};footer.appendChild(change);bx.appendChild(footer);
+ document.body.appendChild(m);if(close.focus)close.focus({preventScroll:true})
+}
+async function GLoadTab(tab,rng,id,rev){
+ try{
+  if(!navigator.onLine)throw new Error("offline");
+  var o=await GPull(id,tab,rng);
+  if(GID()!==id||GS.rev!==rev)return;
+  var D={sid:id,f:o.f,r:o.r,at:Date.now()};
+  delete GRetryAt[GKey2(id,"retry:"+tab)];
+  GS.d[tab]=D;GCs(tab);
+  GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(D,z)});
+  return D;
+ }catch(x){
+  if(GID()!==id||GS.rev!==rev)return;
+  GRetryAt[GKey2(id,"retry:"+tab)]=Date.now()+45000;
+  var c=GCl(tab,id);if(!c)throw x;
+  c.off=1;c.cc=1;GS.d[tab]=c;
+  GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(c,z)});
+  if(!GS.offw){GS.offw=1;wm("Sem conexão com a planilha: mostrando a cópia salva"+(c.r?", edições ficam no aparelho":""),1)}
+  return c;
+ }
+}
+function GMT(tabs,title){var Y=+((title||"").match(/20\d\d/)||[v.slice(0,4)])[0],o=[],pad=null,MS={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};function mn(w){return MS[String(w).toLowerCase().slice(0,3)]||0}tabs.forEach(function(t){var tt=String(t).trim(),m=/^Gastos\s+(\d\d)\/(\d\d)\s*-\s*(\d\d)\/(\d\d)$/.exec(tt),a1,a2,z1,z2;if(m){a1=+m[1];a2=+m[2];z1=+m[3];z2=+m[4]}else{m=/^Gastos\s+(\d{1,2})\s*(?:de\s+)?([a-zçã]+)\s*(?:-|–|a)\s*(\d{1,2})\s*(?:de\s+)?([a-zçã]+)/i.exec(tt);if(m&&mn(m[2])&&mn(m[4])){a1=+m[1];a2=mn(m[2]);z1=+m[3];z2=mn(m[4])}else{/padr[aã]o/i.test(tt)&&!pad&&(pad=t);return}}o.push({t:t,a:d(a1)+"/"+d(a2),z:d(z1)+"/"+d(z2),s:(a2<=z2?Y:Y-1)+"-"+d(a2)+"-"+d(a1),e:Y+"-"+d(z2)+"-"+d(z1)})});o.length||tabs.forEach(function(t){/^(sal[aá]rio|investimento|resumo|tabela)/i.test(String(t).trim())||o.push({t:t,a:t,z:"",s:"",e:"",gen:1})});o.sort(function(a,c){return a.e<c.e?-1:a.e>c.e?1:0});var cur=null;o.forEach(function(x){x.s<=v&&v<=x.e&&(cur=x)});cur||o.forEach(function(x){x.s<=v&&(cur=x)});o.cur=cur||o[o.length-1]||null;pad&&o.push({t:pad,a:"Gastos",z:"Padrão",s:"",e:"",pad:1});return o}
+async function GEns(){
+ var id=GID();if(!id)return;
+ GSelect(id);GPref(id);if(GS.busy)return;
+ var rev=GS.rev, sal="sal"===b.salm,res="res"===b.salm,tab=sal?"Salário":res?"Resumo Gastos":GS.tab;
+ var resMetaDue=res&&(GS.resMetaSid!==id||!GS.resMetaAt||Date.now()-GS.resMetaAt>=300000);
+ if(!resMetaDue&&GS.tabs&&!GS.tabsC&&tab&&GS.d[tab]&&!GS.d[tab].cc&&!GS.stale&&Date.now()-GS.d[tab].at<300000)return;
+ if(!navigator.onLine){
+  if(!GS.d[tab])GS.err="sem conexão e sem cópia salva para esta aba";
+  return;
+ }
+ if(GRetryAt[GKey2(id,"retry:"+tab)]>Date.now()&&!GS.stale)return;
+ if(GS.err&&!GS.stale&&GS.et===(GS.tabs?(sal?"S":res?"R":"G")+tab:"L"))return;
+ GS.busy=1;GS.err="";
+ try{
+  if(!GS.tabs||GS.tabsC||resMetaDue){
+   var o,cachedMeta=false;
+   try{if(!navigator.onLine)throw new Error("sem conexão");o=await GC("list_sheets",{spreadsheetId:id});
+    if(!o||!Array.isArray(o.titles))throw new Error("Lista de abas sem confirmação.");
+    try{localStorage.setItem(GKey2(id,"meta"),JSON.stringify(o))}catch(z){}
+   }catch(x){cachedMeta=true;try{o=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}
+    if(!o||!Array.isArray(o.titles))throw x
+   }
+   if(GID()!==id||GS.rev!==rev)return;
+   GS.title=o.title||"";GS.tabs=o.titles||[];GS.tabsC=0;GS.resMetaSid=id;GS.resMetaAt=Date.now();GS.resMetaCached=cachedMeta;GLn(id,GS.title);
+
+   GS.mt=GMT(GS.tabs,GS.title);GS.tab||(GS.tab=(GS.mt.cur||{}).t||"");
+  }
+  tab=sal?"Salário":res?"Resumo Gastos":GS.tab;
+  if(tab){
+   if(GRecords(id).length&&!GSQStatus[id])await GSync(id);
+   if(GID()!==id||GS.rev!==rev)return;
+   GS.stale=0;
+   await GLoadTab(tab,GTabRange(tab),id,rev);
+   if(GID()===id&&GS.rev===rev)GPre(id);
+  }else{
+   GS.err="nenhuma aba de gastos encontrada (abas: "+(GS.tabs||[]).slice(0,8).join(", ")+")";
+   GS.et=(sal?"S":res?"R":"G")+tab;
+  }
+ }catch(x){
+  if(GID()===id&&GS.rev===rev){GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
+ }finally{
+  if(GS.rev===rev){GS.busy=0;if("sal"===b.page)Re()}
+ }
+}

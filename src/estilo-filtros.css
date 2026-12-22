@@ -1,0 +1,13 @@
+
+#cal-tools{display:flex;align-items:stretch;gap:6px;flex:none;margin:2px 12px 0;min-width:0}
+#cal-tools[hidden],.pgx #cal-tools{display:none}
+#cal-tools #msum{display:block;margin:0;flex:1;min-width:0;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-filter{position:relative;display:flex;align-items:stretch;flex:none;border-radius:10px;background:var(--cell);box-shadow:inset 0 0 0 1px var(--line)}
+.cal-filter[data-active="true"]{box-shadow:inset 0 0 0 2px var(--red);background:var(--chip)}
+.cal-filter select{width:100%;appearance:none;background:transparent;color:var(--fg);border:0;border-radius:10px;padding:0 22px 0 8px;font:600 13px/16px system-ui,sans-serif;cursor:pointer}
+.cal-filter:after{content:"";position:absolute;right:9px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--fg);border-bottom:1.5px solid var(--fg);transform:translateY(-65%) rotate(45deg);pointer-events:none}
+.cal-filter select:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.cal-filter-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cal-filter-day{margin:0 0 8px;font-size:13px}
+@media(max-width:450px){#cal-tools #msum{padding-inline:5px}.cal-summary-word{display:none}}
+@media(max-width:345px){#cal-tools{margin-inline:7px;gap:4px}#cal-tools #msum,.cal-filter select{font-size:12px}}

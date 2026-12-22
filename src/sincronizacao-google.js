@@ -1,0 +1,134 @@
+(function(){
+var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets';
+var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false;
+try{tk=localStorage.getItem('gt');tx=+localStorage.getItem('gx')||0;var mh=/[#&]s:([\w-]{20,})/.exec(location.hash);var mk=/[#&]k:([\w-]{20,})/.exec(location.hash);var mu=/[#&]u:([a-z0-9-]+\.trycloudflare\.com)/.exec(location.hash);if(/[#&]u:off/.test(location.hash)){localStorage.removeItem('bu');localStorage.removeItem('bk');history.replaceState(null,'',location.pathname)}if(mu)localStorage.setItem('bu','https://'+mu[1]);if(mk){localStorage.setItem('bk',mk[1]);history.replaceState(null,'',location.pathname)}var mg=/[#&]g:([\w-]{20,})/.exec(location.hash);if(mg)localStorage.setItem('gid',mg[1]);if(mh){localStorage.setItem('sid',mh[1]);history.replaceState(null,'',location.pathname)}else if(mg)history.replaceState(null,'',location.pathname)}catch(e){}
+function ov(show,msg){
+if(!bar){bar=document.createElement('div');bar.id='google-auth';bar.style.cssText='position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom));z-index:99999;padding:12px 16px;background:#1a73e8;color:#fff;font:600 15px system-ui,sans-serif;text-align:center;display:none;box-shadow:0 -2px 12px rgba(0,0,0,.3)';
+var b=document.createElement('button');b.textContent='Entrar com Google';b.style.cssText='margin-left:10px;padding:8px 14px;border:0;border-radius:18px;background:#fff;color:#1a73e8;font:700 14px system-ui,sans-serif';
+b.onclick=function(){startGoogleAuth()};
+var s=document.createElement('span');s.textContent='Conecte sua conta Google';bar.appendChild(s);bar.appendChild(b);document.body.appendChild(bar)}
+bar.firstChild.textContent=msg||'Conecte a mesma conta Google da agenda e das planilhas';bar.style.display=show?'block':'none'}
+function initC(){if(tc)return true;if(!window.google||!google.accounts||!google.accounts.oauth2)return false;
+tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SC,callback:function(r){
+if(r&&r.access_token){tk=r.access_token;tx=Date.now()+(r.expires_in-120)*1000;try{localStorage.setItem('gt',tk);localStorage.setItem('gx',String(tx))}catch(e){}ov(false);finishGoogleAuth()}else{finishGoogleAuth(new Error('Login Google não concluído'));ov(true)}},
+error_callback:function(){finishGoogleAuth(new Error('Login Google não concluído'));ov(true)}});return true}
+function finishGoogleAuth(err){if(authTimer!==null)clearTimeout(authTimer);authTimer=null;authInFlight=false;var w=waiters;waiters=[];w.forEach(function(x){err?x.no(err):x.ok()})}
+function startGoogleAuth(){
+ if(authInFlight)return;
+ if(authTimer!==null)clearTimeout(authTimer);authTimer=null;
+ if(!initC()){finishGoogleAuth(new Error('Google indisponível'));ov(true,'Sem conexão com o Google. Tente de novo.');return}
+ authInFlight=true;authTimer=setTimeout(function(){finishGoogleAuth(new Error('Login Google não concluído'));ov(true)},40000);
+ try{tc.requestAccessToken({prompt:''})}catch(e){finishGoogleAuth(new Error('Login Google não concluído'));ov(true)}
+}
+function need(){return new Promise(function(ok,no){
+ if(tk&&Date.now()<tx)return ok();
+ if(navigator.onLine===false)return no(new Error('sem conexão'));
+ waiters.push({ok:ok,no:no});ov(true);
+ // No popup automático fora de um gesto. A cópia local continua disponível.
+ if(authTimer===null)authTimer=setTimeout(function(){finishGoogleAuth(new Error('Entre com Google para sincronizar'));ov(true)},35000);
+})}
+function DV(){try{var d=localStorage.getItem('dv');if(!d){d=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,32);localStorage.setItem('dv',d)}return d}catch(e){return ''}}function DN(){try{var n=localStorage.getItem('dn');if(n)return n}catch(e){}var u=navigator.userAgent||'';return /Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iPhone':'Computador'}window.__dv=DV;window.__dn=DN;
+// Modo automático: sessão do bot quando disponível; Google direto quando não estiver.
+var pxMemo=null,pxFlight=null;
+function googleMode(){return localStorage.getItem("google-mode")==="direct"?"direct":"auto"}
+window.__googleMode=function(value){if(value==="auto"||value==="direct"){localStorage.setItem("google-mode",value);pxMemo=null;pxFlight=null;if(window.__vistosModo)window.__vistosModo()}return googleMode()};
+function proxyScope(){return {key:localStorage.getItem("bk"),base:localStorage.getItem("bu")||"http://127.0.0.1:8765"}}
+window.__vistosScope=function(){var s=proxyScope(),dev=DV();return validProxy(s)&&dev?[s.key,s.base,dev]:null};
+window.__vistosConectado=function(){return googleMode()==="auto"&&pxMemo&&pxMemo.ok&&sameProxy(pxMemo.scope,proxyScope())&&Date.now()<pxMemo.until};
+function validProxy(scope){return scope.key&&/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$|^http:\/\/(127\.0\.0\.1|localhost):8765$/i.test(scope.base)}
+function sameProxy(a,b){return a&&b&&a.key===b.key&&a.base===b.base}
+function pxHeaders(scope){return {"X-Key":scope.key,"Content-Type":"application/json","X-Dev":DV(),"X-Nome":encodeURIComponent(DN())}}
+function rememberProxy(scope,ok){pxMemo={scope:scope,ok:ok,until:Date.now()+(ok?60000:300000)};if(window.__proxyStatus)window.__proxyStatus(ok)}
+async function proxyReady(){
+ if(googleMode()==="direct"||navigator.onLine===false)return null;
+ var scope=proxyScope();if(!validProxy(scope))return null;
+ if(pxMemo&&sameProxy(pxMemo.scope,scope)&&Date.now()<pxMemo.until)return pxMemo.ok?scope:null;
+ if(pxFlight&&sameProxy(pxFlight.scope,scope))return pxFlight.promise;
+ var ac=new AbortController(),timer=setTimeout(function(){ac.abort()},4000),flight={scope:scope};
+ flight.promise=(async function(){
+  var ok=false;try{var x=await fetch(scope.base+"/ping",{method:"GET",headers:pxHeaders(scope),signal:ac.signal,cache:"no-store"});ok=x.ok&&(await x.json()).ok===true}catch(e){}
+  finally{clearTimeout(timer)}
+  if(pxFlight===flight){pxFlight=null;if(sameProxy(proxyScope(),scope)&&googleMode()==="auto")rememberProxy(scope,ok)}
+  return ok&&sameProxy(proxyScope(),scope)&&googleMode()==="auto"?scope:null;
+ })();pxFlight=flight;return flight.promise;
+}
+function proxyUrl(u,base){
+ if(u.indexOf("https://www.googleapis.com/calendar/")===0)return base+"/calendar/"+u.slice("https://www.googleapis.com/calendar/".length);
+ if(u.indexOf("https://sheets.googleapis.com/")===0)return base+"/sheets/"+u.slice("https://sheets.googleapis.com/".length);
+ return null;
+}
+async function gf(u,o){
+ o=Object.assign({},o||{});if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+ var scope=await proxyReady(),p=scope&&proxyUrl(u,scope.base);
+ if(!p)return gfd(u,o);
+ if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+ var mt=o.method||"GET",read=mt==="GET",ac,tm,x;
+ if(!o.signal){ac=new AbortController();tm=setTimeout(function(){ac.abort()},read?8000:20000)}
+ try{
+  x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||(ac&&ac.signal),cache:"no-store"});
+  if(x.ok){var result=x.status===204?null:await x.json();window.__via="bot";ov(false);return result}
+  var msg="";try{msg=(await x.json()).error.message}catch(e){}
+  if(mt==="DELETE"&&(x.status===404||x.status===410))return null;
+  // 401 da chave e caminho recusado são anteriores à gravação.
+  if(x.status===401||x.status===403&&msg==="caminho não permitido"){if(x.status===401)rememberProxy(scope,false);return gfd(u,o)}
+  if(read&&(x.status===502||x.status>=520||x.status===403)){rememberProxy(scope,false);return gfd(u,o)}
+  throw new Error(msg||"HTTP "+x.status);
+ }catch(e){
+  if(read&&(!x||x.ok)){rememberProxy(scope,false);return gfd(u,o)}
+  if(!read&&!x){rememberProxy(scope,false);throw new Error("Não foi possível confirmar a gravação. Confira antes de tentar novamente.")}
+  throw e;
+ }finally{if(tm)clearTimeout(tm)}
+}
+// O Google direto nunca usa o túnel. Não reenviar uma escrita de resultado incerto.
+
+async function gfd(u,o,r){o=Object.assign({},o||{});window.__via='google';await need();o.headers=Object.assign({},o.headers||{}, {'Authorization':'Bearer '+tk,'Content-Type':'application/json'});
+var ac,tm;if(!o.signal){ac=new AbortController();o.signal=ac.signal;tm=setTimeout(function(){ac.abort()},20000)}
+try{var x=await fetch(u,o);if(x.status===401&&!r){tk=null;tx=0;if(ac)delete o.signal;return gfd(u,o,1)}
+if(!x.ok){if(o.method==='DELETE'&&(x.status===404||x.status===410))return null;var t='';try{t=(await x.json()).error.message}catch(e){}throw new Error(t||('HTTP '+x.status))}
+return x.status===204?null:await x.json()}finally{if(tm)clearTimeout(tm)}}
+var CB='https://www.googleapis.com/calendar/v3/calendars/';
+function cu(id,extra){return CB+encodeURIComponent(id||'primary')+'/events'+(extra||'')}
+function qs(o){var p=new URLSearchParams();Object.keys(o).forEach(function(k){if(o[k]!==undefined&&o[k]!==null)p.set(k,o[k])});return p.toString()}
+async function gfs(u,o){return gf(u,o)}
+async function api(srv,tool,a){a=a||{};
+if(tool==='list_events'){var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:250,showDeleted:false};if(a.pageToken)o.pageToken=a.pageToken;
+var r=await gf(cu(a.calendarId)+'?'+qs(o));return{events:r.items||[],nextPageToken:r.nextPageToken||null}}
+if(tool==='create_event'||tool==='update_event'){var res={};
+if(a.summary!=null)res.summary=a.summary;if(a.description!=null)res.description=a.description;if(a.location!=null)res.location=a.location;if(a.colorId)res.colorId=a.colorId;
+var upd=tool==='update_event';
+if(a.startTime){if(a.allDay){res.start={date:a.startTime.slice(0,10)};res.end={date:a.endTime.slice(0,10)};if(upd){res.start.dateTime=null;res.end.dateTime=null}}
+else{res.start={dateTime:a.startTime+'-03:00',timeZone:'America/Sao_Paulo'};res.end={dateTime:a.endTime+'-03:00',timeZone:'America/Sao_Paulo'};if(upd){res.start.date=null;res.end.date=null}}}
+if(a.overrideReminders)res.reminders={useDefault:false,overrides:a.overrideReminders};
+if(upd){var p=await gf(cu('primary','/'+encodeURIComponent(a.eventId)),{method:'PATCH',body:JSON.stringify(res)});return{id:p.id}}
+var e=await gf(cu('primary'),{method:'POST',body:JSON.stringify(res)});return{id:e.id}}
+if(tool==='bulk'){var out={};
+var cs=[['m','primary'],['f','pt-br.brazilian#holiday@group.v.calendar.google.com']];
+await Promise.all(cs.map(async function(c){var items=[],tok=null,n=0;
+do{var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:2500,showDeleted:false,fields:'nextPageToken,items(id,status,summary,description,location,colorId,htmlLink,start,end)'};if(tok)o.pageToken=tok;
+var r=await gf(cu(c[1])+'?'+qs(o));items=items.concat(r.items||[]);tok=r.nextPageToken;n++}while(tok&&n<10);out[c[0]]=items}));
+return out}
+if(tool==='delete_event'){await gf(cu('primary','/'+encodeURIComponent(a.eventId)),{method:'DELETE'});return{ok:true}}
+if(tool==='get_values'){var m=/^'([^'!]+)'!A1:([A-Z])(\d+)$/.exec(a.range);if(!m)throw new Error('intervalo inválido');
+var sid=a.spreadsheetId||(localStorage.getItem('fid')||localStorage.getItem('gid')||localStorage.getItem('sid'));if(!sid)throw new Error('planilha não configurada');
+var r=await gf('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sid)+'/values/'+encodeURIComponent(a.range)+'?valueRenderOption=FORMATTED_VALUE');
+var cols=m[2].charCodeAt(0)-64;var vals=(r.values||[]).map(function(row){row=row.slice(0,cols);while(row.length<cols)row.push('');return row});return{values:vals}}
+if(tool==='list_sheets'){var sl=a.spreadsheetId;if(!sl)throw new Error('planilha não configurada');var rl=await gfs('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sl)+'?fields=properties.title,sheets.properties.title');return{title:(rl.properties||{}).title||'',titles:(rl.sheets||[]).map(function(x){return x.properties.title})}}
+if(tool==='get_grid'){var sg=a.spreadsheetId;if(!sg)throw new Error('planilha não configurada');var ug='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sg)+'/values/'+encodeURIComponent(a.range)+'?';var rr=await gfs(ug+'valueRenderOption=FORMULA');if(a.only==='r')return{r:rr.values||[]};var rf=await gfs(ug+'valueRenderOption=FORMATTED_VALUE');return{f:rf.values||[],r:rr.values||[]}}
+if(tool==='batch_update'){var sb=a.spreadsheetId;if(!sb)throw new Error('planilha não configurada');return sheetsBatch(sb,a.data||[])}
+if(tool==='update_values'){var sid2=a.spreadsheetId||(localStorage.getItem('fid')||localStorage.getItem('gid')||localStorage.getItem('sid'));if(!sid2)throw new Error('planilha não configurada');await gf('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sid2)+'/values/'+encodeURIComponent(a.range)+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:a.values})});return{ok:true}}throw new Error('ferramenta desconhecida: '+tool)}
+async function sheetsBatch(id,data){
+ if(!data.length)return {ok:true};
+ var u='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'/values:batchUpdate';
+ var ac=new AbortController(), cancel, aborted=new Promise(function(_,fail){cancel=fail});
+ var timer=setTimeout(function(){ac.abort();cancel(new Error('timeout'))},55000);
+ var o={once:true,method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:data}),signal:ac.signal};
+ try{
+  var r=await Promise.race([gf(u,o),aborted]);
+  if(!r||r.spreadsheetId!==id||!Array.isArray(r.responses)||r.responses.length!==data.length)
+   throw new Error('Gravação sem confirmação do Google; confira e sincronize novamente.');
+  return {ok:true};
+ }finally{clearTimeout(timer)}
+}
+window.claude={use:function(){return Promise.resolve({callTool:function(e,o,n){return api(e,o,n||{}).then(function(r){return{payload:r}},function(e){return Promise.reject({code:'tool_error',message:String(e&&e.message||e)})})}})}};
+if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+})()

@@ -1,0 +1,318 @@
+// Resumo de leitura da fila local: não enfileira nem sincroniza alterações.
+var GPendingKey=/^agenda-sheet-v2-([^:]+):q:.+$/;
+var GPendingMounts=[], GPendingDetails=null, GPendingTimer=null, GPendingLast=null;
+function GPendingState() {
+ var sheets=new Map(), named=new Map(), legacy=0, legacyUnknown=false;
+ try {
+  var list=GLs();
+  if(Array.isArray(list))list.forEach(function(x){
+   if(x&&typeof x.id==="string"&&typeof x.n==="string"&&x.n.trim())named.set(x.id,x.n.trim());
+  });
+  Object.keys(localStorage).forEach(function(key){
+   var m=GPendingKey.exec(key),id;
+   if(!m)return;
+   try{id=decodeURIComponent(m[1])}catch(e){return}
+   var raw=localStorage.getItem(key);
+   if(raw===null)return;
+   if(!sheets.has(id))sheets.set(id,{id:id,label:"",count:0,invalid:0});
+   var group=sheets.get(id);
+   group.count++;
+   try{
+    var item=JSON.parse(raw);
+    if(!item||item.sid!==id||!Array.isArray(item.cells)||!item.cells.length)group.invalid++;
+   }catch(e){group.invalid++}
+  });
+  var old=GLegacy();
+  if(old){
+   try{var parsed=JSON.parse(old);if(Array.isArray(parsed))legacy=parsed.length;else legacyUnknown=true}
+   catch(e){legacyUnknown=true}
+  }
+ }catch(e){}
+ var groups=Array.from(sheets.values());
+ groups.forEach(function(g){
+  var name=named.get(g.id);
+  if(!name){
+   try{var m=JSON.parse(localStorage.getItem(GKey2(g.id,"meta"))||"null");
+    if(m&&typeof m.title==="string")name=m.title.trim();
+   }catch(e){}
+  }
+  g.label=name||("Planilha …"+g.id.slice(-6));
+ });
+ groups.sort(function(a,b){return a.label.localeCompare(b.label,"pt-BR")||a.id.localeCompare(b.id)});
+ return {groups:groups,total:groups.reduce(function(n,g){return n+g.count},0),
+  legacy:legacy,legacyUnknown:legacyUnknown};
+}
+function GPendingWords(s){
+ if(s.total){
+  var caption=s.total===1?"1 operação pendente no Sheets":s.total+" operações pendentes no Sheets";
+  return s.legacy||s.legacyUnknown?caption+" + fila antiga":caption;
+ }
+ return s.legacy||s.legacyUnknown?"Pendências antigas do Sheets":"";
+}
+function GPendingPaint(m,s){
+ var words=GPendingWords(s);
+ m.row.hidden=!words;
+ if(m.label.textContent!==words)m.label.textContent=words;
+}
+function GPendingRepaint(){
+ GPendingTimer=null;
+ var s=GPendingState(), words=GPendingWords(s);
+ GPendingMounts.forEach(function(m){GPendingPaint(m,s)});
+ var live=document.getElementById("gpending-live");
+ if(live&&GPendingLast!==null&&GPendingLast!==words)
+  live.textContent=words||"Não há mais alterações pendentes no Sheets.";
+ GPendingLast=words;
+ if(GPendingDetails&&GPendingDetails.open)GPendingFill(GPendingDetails.body,s);
+}
+function GPendingSchedule(){
+ if(GPendingTimer===null)GPendingTimer=setTimeout(GPendingRepaint,90);
+}
+function GPendingMount(row){
+ if(!row)return;
+ var button=h("button","gpending-chip"), inner=h("span"), label=h("span");
+ button.type="button";button.setAttribute("aria-haspopup","dialog");
+ var ns="http://www.w3.org/2000/svg", icon=document.createElementNS(ns,"svg"), path=document.createElementNS(ns,"path");
+ icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("aria-hidden","true");
+ path.setAttribute("d","M5 3h14v18H5zM8 8h8M8 12h8M8 16h5");
+ path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","1.8");
+ path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");icon.appendChild(path);
+ inner.appendChild(icon);inner.appendChild(label);button.appendChild(inner);
+ button.onclick=function(){GPendingOpen(button)};
+ row.appendChild(button);
+ var m={row:row,label:label};
+ GPendingMounts.push(m);GPendingPaint(m,GPendingState());
+}
+function GPendingFill(body,s){
+ body.textContent="";
+ if(!s.total&&!s.legacy&&!s.legacyUnknown){
+  body.appendChild(h("p","","Não há alterações pendentes neste aparelho."));
+  return;
+ }
+ if(s.groups.length){
+  var ul=h("ul");
+  s.groups.forEach(function(g){
+   var str=g.label+" · "+g.count+(g.count===1?" operação":" operações");
+   if(g.invalid)str+=" ("+g.invalid+(g.invalid===1?" registro ilegível)":" registros ilegíveis)");
+   ul.appendChild(h("li","",str));
+  });
+  body.appendChild(ul);
+  body.appendChild(h("p","","Para conferir ou sincronizar, abra Salário e selecione a planilha correspondente."));
+ }
+ if(s.legacy||s.legacyUnknown){
+  var old=s.legacyUnknown?"Há registros antigos":s.legacy===1?"1 alteração antiga":s.legacy+" alterações antigas";
+  body.appendChild(h("p","",old+" sem planilha identificada. Não serão enviadas automaticamente. A opção de baixar esses registros fica em Salário."));
+ }
+}
+function GPendingOpen(trigger){
+ if(!GPendingDetails){
+  var dialog=h("dialog","gpending-dialog"),title=h("h2","","Pendências do Sheets"),body=h("div"),close=h("button","","Fechar");
+  dialog.id="gpending-dialog";title.id="gpending-title";dialog.setAttribute("aria-labelledby",title.id);
+  close.type="button";close.autofocus=true;close.onclick=function(){dialog.close()};
+  dialog.appendChild(title);dialog.appendChild(body);dialog.appendChild(close);
+  dialog.addEventListener("close",function(){
+   var t=dialog.trigger;
+   if(t&&t.isConnected&&!t.parentNode.hidden){t.focus();return}
+   var bot=document.getElementById("botp");
+   var fallback=bot&&bot.classList.contains("on")&&bot.querySelector(".bh button")||document.getElementById("sync");
+   if(fallback)fallback.focus();
+  });
+  dialog.body=body;document.body.appendChild(dialog);GPendingDetails=dialog;
+ }
+ var d=GPendingDetails;
+ if(d.open)return;
+ d.trigger=trigger;GPendingFill(d.body,GPendingState());d.showModal();
+}
+GPendingMount(document.getElementById("gpending-main"));
+GPendingLast=GPendingWords(GPendingState());
+window.addEventListener("storage",function(e){
+ if(e.key===null||e.key==="gl"||e.key==="agenda-gs-q"||GPendingKey.test(e.key)||
+  /^agenda-sheet-v2-[^:]+:meta$/.test(e.key))GPendingSchedule();
+});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)GPendingSchedule()});
+function GNet(x){return!navigator.onLine||/failed to fetch|networkerror|load failed|network request|timeout|abort/i.test(String(x&&x.message||x))}
+function GDisp(val){if("="!==String(val).charAt(0))return val;var s=Gsum(val);return null==s?val:String(Math.round(100*s)/100).replace(".",",")}
+function GAp(D,z){if(!D||!D.r)return;D.r[z.r]=D.r[z.r]||[];D.f[z.r]=D.f[z.r]||[];D.r[z.r][z.c]=z.val;D.f[z.r][z.c]=GDisp(z.val)}
+function GRange(tab,cell){return "'"+tab.replace(/'/g,"''")+"'!"+cell}
+function GCell(v){return v==null?"":Gn(v).trim()}
+function GEnq(id,ch){
+ if(!id||!ch.length)throw new Error("Planilha de origem não identificada.");
+ var cells=ch.map(function(c){
+  if(typeof c.tab!=="string"||!c.tab||!Number.isSafeInteger(c.r)||c.r<0||
+     !Number.isSafeInteger(c.c)||c.c<0||c.old==null||typeof c.val!=="string")
+   throw new Error("Alteração sem célula ou valor de origem.");
+  return {tab:c.tab,r:c.r,c:c.c,val:c.val,old:GCell(c.old)};
+ });
+ var suffix=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():
+  Math.random().toString(36).slice(2);
+ var key=GKey2(id,"q:"+String(Date.now()).padStart(14,"0")+":"+String(++GSQSeq).padStart(12,"0")+":"+suffix);
+ try{localStorage.setItem(key,JSON.stringify({sid:id,cells:cells,attempted:false}));GPendingSchedule()}
+ catch(e){throw new Error("Não consegui guardar a alteração neste aparelho. Ela não foi enviada.")}
+ if(GS.sid===id&&GID()===id){
+  cells.forEach(function(c){GAp(GS.d[c.tab],c)});
+ }
+ return key;
+}
+async function GWrite(id,rec){
+ var item=rec.item;
+ if(!item)throw new Error("Há um registro de fila ilegível. Nenhuma alteração desse registro foi enviada.");
+ var cells=item.cells.map(function(c){
+  if(!c||typeof c.tab!=="string"||!c.tab||!Number.isSafeInteger(c.r)||c.r<0||
+     !Number.isSafeInteger(c.c)||c.c<0||typeof c.old!=="string"||typeof c.val!=="string")
+   throw new Error("Registro antigo ou danificado. Revise a fila antes de sincronizar.");
+  return {range:GRange(c.tab,GA(c.r,c.c)),old:c.old,val:c.val};
+ });
+ var vals=[];
+ for(var p=0;p<cells.length;p+=8){
+  var group=cells.slice(p,p+8);
+  var part=await Promise.all(group.map(async function(c){
+   var o=await GC("get_grid",{spreadsheetId:id,range:c.range,only:"r"});
+   if(!o||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
+   return o.r[0]&&o.r[0][0];
+  }));
+  vals=vals.concat(part);
+ }
+ var rest=[],already=0;
+ for(var i=0;i<cells.length;i++){
+  var c=cells[i], raw=vals[i], cur=GCell(raw), target=GCell(c.val);
+  var numericTarget=typeof raw==="number"&&/^-?\d+(?:[,.]\d+)?$/.test(target)&&
+   Number(target.replace(",","."))===raw;
+  if(cur===target||numericTarget){if(cur!==c.old)already++;continue}
+  if(cur!==c.old)throw new Error("Conflito em "+c.range+": a planilha mudou. A edição continua guardada.");
+  rest.push({range:c.range,values:[[c.val]]});
+ }
+ if(!rest.length)return;
+ if(item.attempted&&already)throw new Error("Há valores diferentes na planilha após uma tentativa de envio. Confira a edição guardada antes de reenviar.");
+ if(localStorage.getItem(rec.key)===null)return;
+ item.attempted=true;
+ localStorage.setItem(rec.key,JSON.stringify(item));
+ await GC("batch_update",{spreadsheetId:id,data:rest});
+}
+function GSLock(id,fn){
+ return navigator.locks&&navigator.locks.request?
+  navigator.locks.request("agenda-sheet-sync-v2-"+id,fn):fn();
+}
+function GSync(id){
+ if(id===undefined)id=GID();
+ if(!id||!navigator.onLine||!b.mcp)return Promise.resolve();
+ if(GSSync[id])return GSSync[id];
+ if(!GRecords(id).length)return Promise.resolve();
+ var done=0;
+ var p=Promise.resolve().then(function(){
+  return GSLock(id,async function(){
+   // Releia a fila após cada confirmação. Só remova o registro confirmado.
+   while(navigator.onLine&&done<50){
+    var r=GRecords(id)[0];if(!r)break;
+    await GWrite(id,r);
+    localStorage.removeItem(r.key);done++;GPendingSchedule();
+   }
+   delete GSQStatus[id];
+  })
+ }).catch(function(x){
+  GSQStatus[id]=GNet(x)?"Sem confirmação do envio. As alterações continuam guardadas.":
+   "Alterações ainda guardadas. "+String(x&&x.message||x).slice(0,200);
+  if(id===GID())wm(GSQStatus[id],1);
+ }).finally(function(){
+  delete GSSync[id];
+  if(id===GID()&&GS.sid===id){
+   if(done)GS.stale=1;
+   if("sal"===b.page)Re();
+  }
+ });
+ GSSync[id]=p;return p;
+}
+function GRetrySync(){
+ var id=GID();if(!id||!navigator.onLine)return;
+ GSync(id);
+ if(GS.sid===id&&"sal"===b.page&&Object.values(GS.d).some(function(d){return d.off})){
+  GS.stale=1;Re();
+ }
+}
+window.addEventListener("online",function(){
+ GRetrySync();
+ if(b.page==="sal"){
+  GS.stale=1;GS.err="";GS.et="";GS.offw=0;
+  Re()
+ }
+});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
+var GReads=Object.create(null), GPreNext=Object.create(null), GRetryAt=Object.create(null);
+function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T40":"A1:L70"}
+function GPull(id,tab,rng){
+ var key=GKey2(id,"read:"+tab+":"+rng);
+ if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).then(function(o){
+  if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
+  return o;
+ }).finally(function(){delete GReads[key]});
+ return GReads[key];
+}
+function GPre(id){
+ if(!id||!navigator.onLine||!b.mcp||GS.pf===id)return;
+ var rev=GS.rev, cur=GS.tab, tabs=GS.tabs||[];
+ var list=[cur,"Salário","Resumo Gastos"].filter(function(t,i,a){return t&&a.indexOf(t)===i&&tabs.indexOf(t)>=0});
+ if(!list.length)return;
+ GS.pf=id;
+ (async function(){for(var k=0;k<list.length;k++){
+  var t=list[k],key=GKey2(id,GTabCache(t));
+  if(GID()!==id||GS.sid!==id||GS.rev!==rev||!navigator.onLine)return;
+  if(GPreNext[key]>Date.now())continue;
+  var old=GCl(t,id,true);if(old&&old.at&&Date.now()-old.at<300000)continue;
+  var start=Date.now();GPreNext[key]=start+120000;
+  try{
+   var o=await GPull(id,t,GTabRange(t));
+   // Persistir somente os dados confirmados e nunca substituir uma cópia mais recente.
+   if(GID()===id&&GS.sid===id&&GS.rev===rev){
+    var newest=GCl(t,id,true);
+    if(!newest||!newest.at||newest.at<=start)
+     localStorage.setItem(key,JSON.stringify({f:o.f,r:o.r,at:Date.now()}));
+    if((b.salm==="sal"?"Salário":b.salm==="res"?"Resumo Gastos":GS.tab)===t&&b.page==="sal"&&!GS.d[t]){
+     GPref(id);Re()
+    }
+   }
+  }catch(z){} // Uma aba indisponível não impede guardar as demais.
+ }})().finally(function(){if(GS.pf===id&&GS.rev===rev)GS.pf=null});
+}
+function GQueueView(id){
+ var m=h("div","gmod"),bx=h("div"),list=GRecords(id);
+ m.appendChild(bx);m.onclick=function(e){if(e.target===m)m.remove()};
+ bx.appendChild(h("h3","","Alterações guardadas neste aparelho"));
+ list.forEach(function(r){
+  var label=r.item?r.item.cells.map(function(c){
+   return c.tab+" "+GA(c.r,c.c)+": "+(c.old||"(vazio)")+" → "+(c.val||"(vazio)");
+  }).join(" · "):"Registro ilegível";
+  bx.appendChild(h("p","sm",label));
+  var del=h("button","btn2","Retirar da fila sem enviar");
+  del.onclick=async function(){
+   if(!confirm("Retirar estas alterações do aparelho sem enviá-las para o Sheets?"))return;
+   if(GSSync[id])return void wm("Aguarde terminar a sincronização antes de retirar alterações.",1);
+   await GSLock(id,function(){localStorage.removeItem(r.key);GPendingSchedule()});
+   delete GSQStatus[id];
+   if(GID()===id){GS.stale=1;GS.d={};Re()}
+   m.remove();
+  };
+  bx.appendChild(del);
+ });
+ var close=h("button","btn2","Fechar");close.onclick=function(){m.remove()};bx.appendChild(close);
+ document.body.appendChild(m);
+}
+function GBan(e){
+ var id=GID(), list=GRecords(id), old=GLegacy();
+ if(old){
+  var exp=h("button","btn2","Baixar pendências antigas");
+  exp.onclick=function(){
+   var u=URL.createObjectURL(new Blob([old],{type:"application/json"})),a=h("a");
+   a.href=u;a.download="edicoes-antigas-sem-planilha.json";e.appendChild(a);a.click();a.remove();
+   setTimeout(function(){URL.revokeObjectURL(u)},3000);
+  };
+  GINFO(e,"Há edições antigas sem identificação da planilha. Continuam guardadas e não serão enviadas automaticamente.",exp);
+ }
+ if(!list.length)return;
+ var s=GINFO(e,GSQStatus[id]||("Há "+list.length+" operação(ões) aguardando esta planilha."));
+ var see=h("button","btn2","Ver alterações");see.onclick=function(){GQueueView(id)};s.appendChild(see);
+ if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id)};s.appendChild(bt)}
+}
+function GOff(e,D){
+ if(D.off||!navigator.onLine){GINFO(e,D.r?"Cópia salva. Alterações ficam neste aparelho até a sincronização.":"Cópia salva (somente leitura).");return}
+ if(D.cc)GINFO(e,"Mostrando a última cópia salva. O app atualiza em segundo plano.")
+}
+// Mostra mês de encerramento sem alterar a definição do ciclo da planilha.
+var GMonthNames=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];

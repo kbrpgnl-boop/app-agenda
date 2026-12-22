@@ -45,7 +45,9 @@ function GXAnnual(D){
   var l=Gf(D,40,c),v=GXNumber(D,r,c);
   if(l)periods.push({label:l,value:v,note:v===null?"Sem valor apurado":""})
  }
- return {rows:rows,total:total,undated:undated,periods:periods,terminal:r}
+ var count=periods.filter(function(x){return x.value!==null}).length;
+ rows.forEach(function(x){x.avg=count?x.v/count:null;x.pct=total?x.v/total:null});
+ return {rows:rows,total:total,avg:count?total/count:null,count:count,undated:undated,periods:periods,terminal:r}
 }
 function GXRow(box,title,money,detail){
  var row=h("div","gcat"),rw=h("div","srw");
@@ -124,32 +126,6 @@ function GXExpenseCard(e,D,data,base,tab){
   }
   if(effective!==null)GXRow(box,"Gasto efetivo",effective,"Categorias da tabela principal + despesas fora da tabela. A base do ciclo pode incluir projeções.");
   box.appendChild(h("div","sm","Não altera o saldo nem os totais do orçamento do mês."));GXAddPayment(box,D,tab)
- }
- e.appendChild(box)
-}
-function GXAnnualCard(e,D){
- var data=GXAnnual(D);if(!data){if(D.cc||D.off)e.appendChild(h("p","sm","A cópia local ainda não confirma os gastos efetivos consolidados."));return}
- var box=h("div","sh g-effective-annual");box.appendChild(h("h4","","Gastos efetivos consolidados"));
- if(data.invalid)box.appendChild(h("p","sm","Não foi possível confirmar o consolidado efetivo."));
- else{
-  GXRow(box,"Total gasto efetivo",data.total);
-  box.appendChild(h("p","sm","A base dos ciclos pode incluir projeções. O total não comprova que todos os valores foram pagos."));
-  if(data.undated!==null&&data.undated!==0)GXRow(box,"Sem mês informado",data.undated,"Incluído uma única vez no total anual, fora dos meses.");
-  data.rows.filter(function(x){return x.v!==0}).forEach(function(x){GXRow(box,x.n,x.v,x.undated?"Sem mês informado: "+ue(x.undated):"")});
-  if(data.terminal===79&&
-    Gf(D,81,0)==="Carro no consolidado"&&Gf(D,82,0)==="Carro na conferência pessoal (referência)"&&
-    Gf(D,83,0)==="Diferença de escopo (consolidado − conferência)"){
-   var c=GXNumber(D,81,14),ref=GXNumber(D,82,14),delta=GXNumber(D,83,14);
-   if(c!==null&&ref!==null&&delta!==null&&Math.round((c-ref)*100)===Math.round(delta*100)){
-    box.appendChild(h("h5","","Conferência pessoal · Carro"));
-    GXRow(box,"Carro no consolidado",c);
-    GXRow(box,"Carro na conferência pessoal",ref,"Referência da aba Investimento. Não somada no total acima.");
-    GXRow(box,"Diferença de escopo",delta,"Consolidado − conferência pessoal. Isso não indica pagamento duplicado.");
-   }
-  }
-  if(data.periods.length){
-   var strip=h("div");strip.style.overflowX="auto";strip.appendChild(GStripR(data.periods));box.appendChild(strip)
-  }
  }
  e.appendChild(box)
 }

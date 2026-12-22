@@ -100,14 +100,53 @@ function GStripR(items){
  });
  return w;
 }
-function GVR(e){var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);var gxAnnual=GXAnnual(D);GXAnnualCard(e,D);var rows=D.f||[],hIdx=-1;for(var i=0;i<rows.length;i++){if(Gf(D,i,0)==="Categoria"){hIdx=i;break}}if(hIdx<0)return void GINFO(e,'Não encontrei a aba "Resumo Gastos" nesse formato.');var totC=-1;for(var c=1;c<30;c++)if(/^Total da categoria/i.test(Gf(D,hIdx,c))){totC=c;break}if(totC<0)return void GINFO(e,'Não encontrei as colunas de total/média na aba "Resumo Gastos".');var avgC=totC+1,pctC=totC+2;var pcols=[];for(var c=1;c<totC;c++)Gf(D,hIdx,c)&&pcols.push(c);var labs=pcols.map(function(c){return Gf(D,hIdx,c)});var cats=[],totRow=-1;for(var r=hIdx+1;r<rows.length;r++){var nm=Gf(D,r,0);if(!nm)continue;if(/^TOTAL GASTO/i.test(nm)){totRow=r;break}var tot=Ue(Gf(D,r,totC)),med=Ue(Gf(D,r,avgC));cats.push({n:nm,tot:isNaN(tot)?0:tot,med:isNaN(med)?0:med,pct:Gf(D,r,pctC)})}var mode="tot"===b.rmode?"tot":"med";cats.sort(function(x,y){return y[mode]-x[mode]});var gTot=totRow>=0?Ue(Gf(D,totRow,totC)):NaN,gMed=totRow>=0?Ue(Gf(D,totRow,avgC)):NaN;var sumBox=h("div","sh");sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","",gxAnnual?"Resumo da tabela principal":"Resumo anual"));var hc=h("div","gchips"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};isNaN(gTot)||hp("Total (12 períodos)",ue(gTot));isNaN(gMed)||hp("Média mensal",ue(gMed));sumBox.appendChild(hc);e.appendChild(sumBox);if(totRow>=0){
- var source=GRPeriodSource(D),items=pcols.map(function(c,j){return GRPeriodRow(labs[j],Ue(Gf(D,totRow,c)),source)});
- var pbox=h("div","sh");pbox.style.whiteSpace="normal";pbox.style.overflowX="auto";
- pbox.appendChild(h("h4","",gxAnnual?"Total por período (tabela principal)":"Total por período"));
- if(source&&source.cached)pbox.appendChild(h("div","sm","Abas conforme a última lista salva."));
- else if(!source)pbox.appendChild(h("div","sm","Não foi possível confirmar quais abas existem para estes períodos."));
- pbox.appendChild(GStripR(items));e.appendChild(pbox)
-}var cb=h("div","sh");cb.style.whiteSpace="normal";var hdr=h("div");hdr.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px";var ht=h("h4","",gxAnnual?"Por categoria (tabela principal)":"Por categoria");ht.style.margin="0";hdr.appendChild(ht);var tg=h("div");tg.style.cssText="display:flex;gap:6px";var bT=h("button","gsb","Total"),bM=h("button","gsb","Média");bT.style.marginLeft="0";bM.style.marginLeft="0";bT.style.opacity="tot"===mode?"1":".5";bM.style.opacity="med"===mode?"1":".5";bT.onclick=function(){b.rmode="tot",Re()};bM.onclick=function(){b.rmode="med",Re()};tg.appendChild(bT);tg.appendChild(bM);hdr.appendChild(tg);cb.appendChild(hdr);var sp=h("div");sp.style.height="6px";cb.appendChild(sp);var cmx=Math.max.apply(null,cats.map(function(x){return x[mode]}))||1;cats.forEach(function(ct){if(!ct.med&&!ct.tot)return;var row=h("div","gcat"),rw=h("div","srw");rw.appendChild(h("span","",ct.n));rw.appendChild(h("b","",ue(ct[mode])));row.appendChild(rw);var other="tot"===mode?("Média "+ue(ct.med)):("Total "+ue(ct.tot));row.appendChild(h("div","sm",other+(ct.pct?" · "+ct.pct+" do gasto médio":"")));var br=h("div","gbar");br.style.width=Math.max(4,ct[mode]/cmx*100)+"%";br.style.opacity=String(.25+.75*ct[mode]/cmx);row.appendChild(br);cb.appendChild(row)});e.appendChild(cb)}
+function GVR(e){
+ var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);
+ var annual=GXAnnual(D),consolidated=annual&&!annual.invalid,cats=[],gTot=null,gMed=null,items=[],source=GRPeriodSource(D),hasPeriods=false;
+ if(consolidated){
+  gTot=annual.total;gMed=annual.avg;
+  cats=annual.rows.map(function(x){return {n:x.n,tot:x.v,med:x.avg,pct:x.pct===null?"":(x.pct*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%",undated:x.undated}});
+  items=annual.periods.map(function(x){return GRPeriodRow(x.label,x.value,source)});
+  hasPeriods=items.length>0
+ }else{
+  if(annual&&annual.invalid)GINFO(e,"O consolidado anual não pôde ser confirmado. Os valores abaixo incluem apenas a tabela principal.");
+  else if(D.cc||D.off)GINFO(e,"A cópia local não confirma o consolidado anual. Mostrando apenas a tabela principal.");
+  var rows=D.f||[],hIdx=-1;for(var i=0;i<rows.length;i++){if(Gf(D,i,0)==="Categoria"){hIdx=i;break}}
+  if(hIdx<0)return void GINFO(e,'Não encontrei a aba "Resumo Gastos" nesse formato.');
+  var totC=-1;for(var c=1;c<30;c++)if(/^Total da categoria/i.test(Gf(D,hIdx,c))){totC=c;break}
+  if(totC<0)return void GINFO(e,'Não encontrei as colunas de total/média na aba "Resumo Gastos".');
+  var avgC=totC+1,pctC=totC+2,pcols=[];for(var c=1;c<totC;c++)Gf(D,hIdx,c)&&pcols.push(c);
+  var totRow=-1;for(var r=hIdx+1;r<rows.length;r++){var nm=Gf(D,r,0);if(!nm)continue;if(/^TOTAL GASTO/i.test(nm)){totRow=r;break}var tot=Ue(Gf(D,r,totC)),med=Ue(Gf(D,r,avgC));cats.push({n:nm,tot:isNaN(tot)?0:tot,med:isNaN(med)?0:med,pct:Gf(D,r,pctC)})}
+  if(totRow>=0){gTot=GXNumber(D,totRow,totC);gMed=GXNumber(D,totRow,avgC);items=pcols.map(function(c){return GRPeriodRow(Gf(D,hIdx,c),Ue(Gf(D,totRow,c)),source)});hasPeriods=true}
+ }
+ var mode=b.rmode==="med"?"med":"tot";cats.sort(function(x,y){return (y[mode]??y.tot)-(x[mode]??x.tot)});
+ var sumBox=h("div","sh"+(consolidated?" g-effective-annual":""));sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","","Resumo anual"));
+ var hc=h("div","gchips"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};
+ if(gTot!==null)hp("Total gasto",ue(gTot));if(gMed!==null)hp("Média mensal",ue(gMed));
+ sumBox.appendChild(hc);
+ if(consolidated&&annual.undated)sumBox.appendChild(h("div","sm",ue(annual.undated)+" sem mês informado, incluídos uma vez no total e na média."));
+ if(consolidated)sumBox.appendChild(h("div","sm","Média em "+annual.count+" ciclo"+(annual.count===1?"":"s")+" com dados; períodos podem conter previsões."));
+ e.appendChild(sumBox);
+ if(hasPeriods){
+  var pbox=h("div","sh");pbox.style.whiteSpace="normal";pbox.style.overflowX="auto";pbox.appendChild(h("h4","","Total por período"));
+  if(source&&source.cached)pbox.appendChild(h("div","sm","Abas conforme a última lista salva."));
+  else if(!source)pbox.appendChild(h("div","sm","Não foi possível confirmar quais abas existem para estes períodos."));
+  pbox.appendChild(GStripR(items));e.appendChild(pbox)
+ }
+ var cb=h("div","sh g-annual-categories");cb.style.whiteSpace="normal";var hdr=h("div");hdr.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px";
+ var ht=h("h4","","Por categoria");ht.style.margin="0";hdr.appendChild(ht);var tg=h("div");tg.style.cssText="display:flex;gap:6px";
+ var bT=h("button","gsb","Total"),bM=h("button","gsb","Média");bT.style.marginLeft="0";bM.style.marginLeft="0";bT.style.opacity="tot"===mode?"1":".5";bM.style.opacity="med"===mode?"1":".5";
+ bT.setAttribute("aria-pressed",String(mode==="tot"));bM.setAttribute("aria-pressed",String(mode==="med"));bT.onclick=function(){b.rmode="tot";Re()};bM.onclick=function(){b.rmode="med";Re()};tg.appendChild(bT);tg.appendChild(bM);hdr.appendChild(tg);cb.appendChild(hdr);
+ var sp=h("div");sp.style.height="6px";cb.appendChild(sp);var cmx=Math.max(1,...cats.map(function(x){return x[mode]??0}));
+ cats.forEach(function(ct){
+  if(!ct.med&&!ct.tot)return;
+  var row=h("div","gcat"),rw=h("div","srw"),value=ct[mode];rw.appendChild(h("span","",ct.n));rw.appendChild(h("b","",value===null?"–":ue(value)));row.appendChild(rw);
+  var other="tot"===mode?("Média "+(ct.med===null?"–":ue(ct.med))):("Total "+ue(ct.tot));
+  row.appendChild(h("div","sm",other+(ct.pct?" · "+ct.pct+(consolidated?" do total anual":" do gasto médio"):"")));
+  if(ct.undated)row.appendChild(h("div","sm",ue(ct.undated)+" sem mês informado (já incluídos)"));
+  var br=h("div","gbar");br.style.width=Math.min(100,Math.max(4,(value??0)/cmx*100))+"%";br.style.opacity=String(.25+.75*(value??0)/cmx);row.appendChild(br);cb.appendChild(row)
+ });e.appendChild(cb)
+}
 function GColl(e){if(!document.getElementById("gcss")){var cs=document.createElement("style");cs.id="gcss";cs.textContent=".gh{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none}.gch{flex:none;width:30px;height:30px;border-radius:50%;background:var(--chip,#eee);display:grid;place-items:center;font-size:15px;line-height:1}.sh.gcl .gh{margin-bottom:0}";document.head.appendChild(cs)}var st={};try{st=JSON.parse(localStorage.getItem("gcol")||"{}")}catch(z){}[].forEach.call(e.querySelectorAll(":scope > .sh"),function(bx){var hd=bx.firstChild;if(!hd||"H4"!==hd.tagName)return;var key=hd.textContent.split(" · ")[0].trim(),body=h("div","gcb");while(hd.nextSibling)body.appendChild(hd.nextSibling);bx.appendChild(body);hd.classList.add("gh");var ch=h("span","gch","▾");ch.setAttribute("role","button");ch.setAttribute("aria-label","Mostrar ou esconder");hd.appendChild(ch);function ap(){var c=!!st[key];body.style.display=c?"none":"";bx.classList.toggle("gcl",c);ch.textContent=c?"▸":"▾"}ap();hd.onclick=function(){if(st[key])delete st[key];else st[key]=1;try{localStorage.setItem("gcol",JSON.stringify(st))}catch(z){}ap()}})}
 function GFat(box,D,tab,r){var raw=Gr(D,r,3),m=/^=([A-Z]+\d+)-(.+)$/.exec(raw||""),x=h("div","srw sub");x.appendChild(h("span","",Gf(D,r,2)));var bb=h("b"),s=h("span","",Gm(Gf(D,r,3)));if(D.r&&m){s.className="ged";s.onclick=function(){GEd(Gf(D,r,2)+" · já pago",[{lab:"Já pago da fatura (abate do total)",tab:tab,r:r,c:3,raw:m[2],pre:"="+m[1]+"-",full:raw}])}}else s.onclick=function(){wm("Calculado pela planilha, não dá para editar aqui")};bb.appendChild(s);x.appendChild(bb);box.appendChild(x)}
 function GPref(id){

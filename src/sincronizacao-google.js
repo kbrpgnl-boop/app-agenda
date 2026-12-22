@@ -95,6 +95,10 @@ function sourceScope(){
  var p=proxyScope();
  return [googleMode(),p.key,p.base,tk,localStorage.getItem("gt"),tx];
 }
+// Only expose comparison functions, not the auth tuple, outside the connector.
+var lastCalendarScope=null;
+window.__calendarSourceStillCurrent=function(){return lastCalendarScope!==null&&lastCalendarScope===JSON.stringify([calendarRevision,sourceScope()])};
+window.__markCalendarSource=function(){lastCalendarScope=JSON.stringify([calendarRevision,sourceScope()])};
 function sharedRead(kind,revision,key,request){
  var scope=sourceScope(), scoped=JSON.stringify([kind,revision,scope,key]);
  var prior=readFlights.get(scoped);

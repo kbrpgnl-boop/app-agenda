@@ -77,9 +77,16 @@ function Gsum(t){t=String(t||"").trim().replace(/^=/,"");if(!t)return 0;var x=t.
 function GErr(x){var m=String(x&&x.message||x||"");return/permiss|403|forbidden/i.test(m)?"sem permissão para essa planilha":/404|not found|parse range/i.test(m)?"aba ou planilha não encontrada":"falha ao ler a planilha"+(m?" ("+m.slice(0,90)+")":"")}
 function GKey2(id,key){return "agenda-sheet-v2-"+encodeURIComponent(id)+":"+key}
 function GTabCache(tab){return tab==="Salário"?"salary:v613":"tab:"+tab}
+var GPreNext=Object.create(null),GConfirmedAt=Object.create(null);
+function GStoreConfirmed(key,f,r,at){
+ GPreNext[key]=at+300000;GConfirmedAt[key]=at;
+ var old;try{old=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
+ if(old&&JSON.stringify(old.f)===JSON.stringify(f)&&JSON.stringify(old.r)===JSON.stringify(r))return;
+ localStorage.setItem(key,JSON.stringify({f:f,r:r,at:at}));
+}
 function GCs(tab){
  var D=GS.d[tab];if(!D||!D.sid||!D.r)return;
- try{localStorage.setItem(GKey2(D.sid,GTabCache(tab)),JSON.stringify({f:D.f,r:D.r,at:D.at||Date.now()}))}
+ try{GStoreConfirmed(GKey2(D.sid,GTabCache(tab)),D.f,D.r,D.at||Date.now())}
  catch(z){wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
 function GCl(tab,id,strict){if(!id)return null;

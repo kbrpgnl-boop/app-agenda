@@ -235,7 +235,7 @@ window.addEventListener("online",function(){
  }
 });
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
-var GReads=Object.create(null), GPreNext=Object.create(null), GRetryAt=Object.create(null);
+var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T40":"A1:L70"}
 function GPull(id,tab,rng){
  var key=GKey2(id,"read:"+tab+":"+rng);
@@ -262,8 +262,8 @@ function GPre(id){
    // Persistir somente os dados confirmados e nunca substituir uma cópia mais recente.
    if(GID()===id&&GS.sid===id&&GS.rev===rev){
     var newest=GCl(t,id,true);
-    if(!newest||!newest.at||newest.at<=start)
-     localStorage.setItem(key,JSON.stringify({f:o.f,r:o.r,at:Date.now()}));
+    if((!GConfirmedAt[key]||GConfirmedAt[key]<=start)&&(!newest||!newest.at||newest.at<=start))
+     GStoreConfirmed(key,o.f,o.r,Date.now());
     if((b.salm==="sal"?"Salário":b.salm==="res"?"Resumo Gastos":GS.tab)===t&&b.page==="sal"&&!GS.d[t]){
      GPref(id);Re()
     }

@@ -236,6 +236,61 @@ function rF(bd){
  btn.onclick=function(){out.textContent="";jobRun("fixa")}}
 // A conferência é feita no Termux; abrir a tela apenas consulta /app/saude.
 var dailyCard=null,botHealthFlight=null;
+var routineCard=null;
+function routineStamp(t){
+ if(!Number.isSafeInteger(t)||t<=0)return "Não registrado";
+ var d=new Date(t*1000);if(!Number.isFinite(d.getTime()))return "Não registrado";
+ return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()+" às "+pad(d.getHours())+":"+pad(d.getMinutes());
+}
+function routineDuration(t){
+ if(!Number.isSafeInteger(t)||t<0||t>86400)return "Não registrada";
+ var h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+ return (h?h+"h ":"")+(m?m+"min ":"")+s+"s";
+}
+function routineResult(x){
+ var code=Number.isSafeInteger(x.codigo)&&x.codigo>=0&&x.codigo<=255?" (código "+x.codigo+")":"";
+ switch(x.estado){
+  case "codigo_zero":return ["Sem erro sinalizado pelo comando (código 0)","hol-neutral"];
+  case "concluida":return ["✓ Checagem concluída", "hol-good"];
+  case "sem_confirmacao":return ["Conclusão da checagem não confirmada", "hol-neutral"];
+  case "erro":return ["⚠ Erro"+code,"hol-bad"];
+  case "tempo_limite":return ["⚠ Tempo limite/interrupção"+code,"hol-bad"];
+  case "nao_executada":return ["Sem execução confirmada"+code,"hol-neutral"];
+  case "ignorada":return ["Checagem pulada","hol-neutral"];
+  case "incompleta":return ["⚠ Checagem incompleta","hol-bad"];
+  default:return ["Sem registro de término","hol-neutral"];
+ }
+}
+function routineHealthPaint(health){
+ var card=routineCard;if(!card||!card.root.isConnected)return;
+ var data=health&&health.rotinas;
+ card.out.textContent="";
+ if(!data||data.versao!==1||!Array.isArray(data.itens)){
+  card.st.textContent=health?"Esta versão do servidor ainda não fornece os registros das rotinas.":"Não foi possível consultar os registros agora.";return;
+ }
+ if(data.cron!=="ok"){
+  card.st.textContent="Não foi possível ler os agendamentos ativos. Nenhuma conclusão presumida.";return;
+ }
+ card.st.textContent="Registro lido: "+routineStamp(data.verificado)+" · "+data.itens.length+" rotina(s) do agendador";
+ if(!data.itens.length){card.out.appendChild(el("div","bm","Nenhuma rotina reconhecida no agendador atual."));return}
+ data.itens.slice(0,100).forEach(function(x){
+  if(!x||typeof x.nome!=="string"||!x.nome||x.nome.length>64)return;
+  var row=el("div","hol-check"),r=routineResult(x);
+  row.appendChild(el("strong",null,x.nome));row.appendChild(el("div",r[1],r[0]));
+  row.appendChild(el("div","bm",(x.estado==="nao_executada"?"Última tentativa: ":"Último término: ")+routineStamp(x.fim)));
+  row.appendChild(el("div","bm","Duração: "+routineDuration(x.duracao_s)));card.out.appendChild(row);
+ });
+}
+function routineHealthMount(bd){
+ var root=el("section","bc"),st=el("div","bm","Consultando registros…"),out=el("div"),btn=el("button","bx","↻ Atualizar registros");
+ root.setAttribute("aria-label","Estado das rotinas agendadas");st.setAttribute("role","status");
+ root.appendChild(el("strong",null,"Rotinas do bot"));
+ root.appendChild(el("div","bm","Só lê os registros locais; não aciona nenhuma rotina. Código 0 indica que o comando terminou sem erro sinalizado, não que todas as fontes foram conferidas. Duração desde o início do comando, sem espera da fila."));
+ root.appendChild(st);root.appendChild(out);root.appendChild(btn);bd.appendChild(root);routineCard={root:root,st:st,out:out};
+ btn.onclick=function(){btn.disabled=true;st.textContent="Consultando registros…";botHealthRequest().catch(function(){}).finally(function(){btn.disabled=false})};
+ return botHealthRequest().catch(function(){});
+}
+
 function dailyCheckStamp(raw){
  if(typeof raw!=="string"||
   !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(raw)||
@@ -314,11 +369,12 @@ function botHealthRequest(){
  flight={scope:scope};
  flight.promise=jobRequest("/app/saude").then(function(data){
   if(botHealthFlight===flight){
-   dailyCheckPaint(navigator.onLine!==false&&botHealthSame(scope,botHealthScope())?dailyCheckDisplay(data):dailyCheckUnknown());
+   var vigente=navigator.onLine!==false&&botHealthSame(scope,botHealthScope());
+   dailyCheckPaint(vigente?dailyCheckDisplay(data):dailyCheckUnknown());routineHealthPaint(vigente?data:null);
   }
   return data;
  }).catch(function(e){
-  if(botHealthFlight===flight)dailyCheckPaint(dailyCheckUnknown());
+  if(botHealthFlight===flight){dailyCheckPaint(dailyCheckUnknown());routineHealthPaint(null)}
   throw e;
  }).finally(function(){if(botHealthFlight===flight)botHealthFlight=null});
  botHealthFlight=flight;
@@ -338,13 +394,14 @@ function dailyCheckMount(bd){
 }
 window.addEventListener("offline",function(){
  botHealthFlight=null;
- dailyCheckPaint(dailyCheckUnknown());
+ dailyCheckPaint(dailyCheckUnknown());routineHealthPaint(null);
 });
 window.addEventListener("online",function(){
  if(dailyCard&&P&&P.classList.contains("on"))botHealthRequest().catch(function(){});
 });
 async function rS(bd){var c=el("div","bc","Saúde do bot: carregando…");bd.appendChild(c);try{var s=await botHealthRequest();var ok=function(v){return v===true?"✓":v===false?"✗ parado":"?"};var d=function(t){if(!t)return"—";var x=new Date(t*1000);return pad(x.getDate())+"/"+pad(x.getMonth()+1)+" "+pad(x.getHours())+":"+pad(x.getMinutes())};var p=s.processos||{},a=s.arquivos||{};c.textContent="Saúde do bot\nEspaço livre: "+(s.livre_mb!=null?(s.livre_mb/1024).toFixed(1)+" GB de "+Math.round(s.total_mb/1024)+" GB":"?")+"\nBot: "+ok(p.bot)+" · Servidor: "+ok(p.servidor)+" · Túnel: "+ok(p.tunel)+"\nServidor ligado desde "+d(s.inicio_servidor)+"\nÚltimo aviso guardado: "+d(a["novidades.jsonl"]);var rw=el("div");rw.style.cssText="display:flex;gap:8px;margin-top:8px";[["Reenviar link","link"],["Limpar espaço","limpar"],["Reiniciar bot","reiniciar"]].forEach(function(x){var b=el("button","bx",x[0]);b.style.cssText="padding:9px 4px;font-size:13px;margin:0;flex:1";b.onclick=async function(){if(x[1]==="reiniciar"&&!confirm("Reiniciar o bot? Ele volta em alguns segundos."))return;try{await api("/app/acao/"+x[1],{method:"POST"});wm(x[1]==="link"?"Link enviado ao Telegram.":x[1]==="limpar"?"Limpando: o resultado chega no Telegram.":"Reiniciando, volta em alguns segundos.",1)}catch(e){wm(e.message,1)}};rw.appendChild(b)});bd.appendChild(rw)}catch(e){c.textContent="Saúde do bot: "+e.message}}
-async function rT(bd){rS(bd);var out=el("div","bc","Testando…"),L=[];bd.appendChild(out);
+function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar conexão"),out=el("div","bc",""),L=[];out.hidden=true;bd.appendChild(b);bd.appendChild(out);
+ b.onclick=async function(){if(b.disabled)return;b.disabled=true;out.hidden=false;out.textContent="Testando conexão…";L=[];try{
  function add(x){L.push(x);out.textContent=L.join("\n")}
  var k=localStorage.getItem("bk");add("chave guardada: "+(k?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
  for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}
@@ -352,7 +409,7 @@ async function rT(bd){rS(bd);var out=el("div","bc","Testando…"),L=[];bd.append
  try{var r=await fetch(API+"/ping",{headers:{"X-Key":k||"x","X-Dev":window.__dv()}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
  try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
  try{await fetch("http://localhost:8765/ping",{mode:"no-cors"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
- add("fim do teste")}
+ add("fim do teste")}finally{b.disabled=false}}}
 async function rA(bd){
  bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
  var out=el("div");bd.appendChild(out);
@@ -600,7 +657,7 @@ function VF(t){t=t.replace(/^diag escala fixa:[^\n]*\n/,"");return /Passagem de 
 function rV(bd){var bs=el("div","bs"),box=el("div");
  [["vagas","Escalas"],["ferias","Férias"],["fixas","Fixas"],["passagens","Passagens"]].forEach(function(x){var b=el("button",VK===x[0]?"on":"",x[1]);b.onclick=function(){VK=x[0];[].forEach.call(bs.children,function(c){c.className=""});b.className="on";box.textContent="";rX(box,VK,VF)};bs.appendChild(b)});
  bd.appendChild(bs);bd.appendChild(box);rX(box,VK,VF)}
-function draw(){XT++;var bd=P.querySelector(".bb");if(P.classList.contains("on")){try{localStorage.setItem("botp",JSON.stringify({t:tab,ts:Date.now()}))}catch(e){}}bd.textContent="";dailyCard=null;[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});var on=P.querySelector(".bt .on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"});if(BSP[tab]){var xr=el("div","xr"),sx=el("div","bm",""),rf=el("button",null,"↻ Atualizar");xr.appendChild(sx);xr.appendChild(rf);bd.appendChild(xr);BST=sx;bst();rf.onclick=function(){sx.textContent="Atualizando…";if("h"===tab)hojeCarrega(!0);else{FG=XT+1;draw()}}}else BST=null;if(tab==="c"||tab==="t")dailyCheckMount(bd);if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else if(tab==="a")rA(bd);else if(tab==="h")rH(bd);else if(tab==="v")rV(bd);else if(tab==="g")rG(bd);else if(tab==="s"){rX(bd,"salario");botHolerite(bd);bd.appendChild(el("div","bm","Holerites no Sinapse (toque no comando no Telegram para receber o arquivo)"));rX(bd,"holerite")}else if(tab==="l")rX(bd,"lembretes",function(t){return t.split("\n\nExemplos")[0].replace(/\n\s+apagar:.*$/gm,"")});else rF(bd)}
+function draw(){XT++;var bd=P.querySelector(".bb");if(P.classList.contains("on")){try{localStorage.setItem("botp",JSON.stringify({t:tab,ts:Date.now()}))}catch(e){}}bd.textContent="";dailyCard=null;routineCard=null;[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});var on=P.querySelector(".bt .on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"});if(BSP[tab]){var xr=el("div","xr"),sx=el("div","bm",""),rf=el("button",null,"↻ Atualizar");xr.appendChild(sx);xr.appendChild(rf);bd.appendChild(xr);BST=sx;bst();rf.onclick=function(){sx.textContent="Atualizando…";if("h"===tab)hojeCarrega(!0);else{FG=XT+1;draw()}}}else BST=null;if(tab==="c"||tab==="t")dailyCheckMount(bd);if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else if(tab==="a")rA(bd);else if(tab==="h")rH(bd);else if(tab==="v")rV(bd);else if(tab==="g")rG(bd);else if(tab==="s"){rX(bd,"salario");botHolerite(bd);bd.appendChild(el("div","bm","Holerites no Sinapse (toque no comando no Telegram para receber o arquivo)"));rX(bd,"holerite")}else if(tab==="l")rX(bd,"lembretes",function(t){return t.split("\n\nExemplos")[0].replace(/\n\s+apagar:.*$/gm,"")});else rF(bd)}
 function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",null,"‹");
  function closeBot(){P.classList.remove("on");try{localStorage.removeItem("botp")}catch(e){}}
  back.type="button";back.setAttribute("aria-label","Voltar");back.onclick=closeBot;
@@ -609,8 +666,8 @@ function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",n
  home.onclick=function(){closeBot();document.getElementById("tod").click()};h.appendChild(home);
  var tb=el("div","bt");[["h","Hoje","<svg viewBox=\"0 0 24 24\"><path d=\"M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>"],["v","Vagas","<svg viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-4.3-4.3\"/></svg>"],["g","Fichas","<svg viewBox=\"0 0 24 24\"><rect x=\"6\" y=\"4\" width=\"12\" height=\"17\" rx=\"2\"/><path d=\"M9 4h6v3H9zM9 12h6M9 16h4\"/></svg>"],["s","Salário","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3v18M16 7.5c-.8-1-2.2-1.5-4-1.5-2.2 0-3.5 1-3.5 2.6S10 11 12 11.5s3.5 1.2 3.5 3S14.2 18 12 18c-1.8 0-3.3-.6-4.2-1.8\"/></svg>"],["c","Conferência","<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 12.5l2.7 2.7L16 9.5\"/></svg>"],["n","Novidades","<svg viewBox=\"0 0 24 24\"><path d=\"M6 16v-5a6 6 0 0112 0v5l1.5 2h-15zM10 21h4\"/></svg>"],["f","Escala fixa","<svg viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M4 10h16M8 3v4M16 3v4\"/></svg>"],["a","Aparelhos","<svg viewBox=\"0 0 24 24\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18.5h2\"/></svg>"],["t","Saúde","<svg viewBox=\"0 0 24 24\"><path d=\"M3 12h4l3-8 4 16 3-8h4\"/></svg>"]].forEach(function(x){var b2=el("button");var ic=el("span","bi");ic.innerHTML=x[2];b2.appendChild(ic);b2.appendChild(el("span",null,x[1]));b2.dataset.t=x[0];if(x[0]==="h")b2.style.display="none";b2.onclick=function(){tab=x[0];draw()};tb.appendChild(b2)});
  P.appendChild(h);var pr=el("div","gpending-row");pr.hidden=true;P.appendChild(pr);GPendingMount(pr);P.appendChild(tb);P.appendChild(el("div","bb"));document.body.appendChild(P)}
-setInterval(function(){if(P&&P.classList.contains("on")&&!document.hidden&&navigator.onLine)bxSync(false).catch(function(){})},60000);
-window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();bxSync(true).catch(function(){});hojeCarrega();if(window.__botStatus)window.__botStatus()};
+setInterval(function(){if(P&&P.classList.contains("on")&&tab!=="t"&&!document.hidden&&navigator.onLine)bxSync(false).catch(function(){})},60000);
+window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();if(tab!=="t"){bxSync(true).catch(function(){});hojeCarrega()}if(window.__botStatus)window.__botStatus()};
 (function(){var sy=document.getElementById("sync");if(!sy||!sy.parentNode)return;
  var bt=document.createElement("button");bt.className="ib";bt.id="botdot";bt.setAttribute("aria-label","Estado do bot");
  var d=document.createElement("span");d.style.cssText="display:block;width:11px;height:11px;border-radius:50%;background:#9aa0a6";bt.appendChild(d);sy.parentNode.insertBefore(bt,sy);

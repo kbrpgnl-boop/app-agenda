@@ -14,9 +14,11 @@ function salary(){
  r[318]=["","","","","","SALARIO_ANUAL_V1"];
  for(let i=0;i<14;i++){
    const n=319+21*i; r[n]=["Mês - "+months[i%12]+" "+(i<12?2026:2027),"","","","",i<12?"Projeção":"Prévia pela agenda"];
-   r[n+1]=["Total","","2000,00"];r[n+2]=["Instituição","Qtd","Valor"];
-   r[n+3]=["HC Campus","1","2000,00"];r[n+4]=["Total Plantões","1","2000,00"];
-   r[n+5]=["Líquido","","2000,00"];
+   // Cada competência tem valores próprios para detectar regressões de seleção.
+   const bruto=2000+i*100,liquido=1800+i*100,receber=liquido+50,fmt=x=>x+",00";
+   r[n+1]=["Total",fmt(bruto),"",fmt(receber),fmt(liquido)];r[n+2]=["Instituição","Qtd","Valor"];
+   r[n+3]=["HC Campus",String(i+1),fmt(bruto)];r[n+4]=["Total Plantões",String(i+1),fmt(bruto)];
+   r[n+5]=["Líquido","",fmt(liquido)];
  }
  return r
 }
@@ -41,7 +43,7 @@ for(const [j,x] of ["Categoria","Descrição","Valor","Origem"].entries())gridFi
 for(const [j,x] of ["Saúde","Pagamento fictício","40,00","Reserva"].entries())gridFinance[2][13+j]=x;
 gridFinance[39]=[];gridFinance[39][13]="TOTAL FORA DA TABELA";gridFinance[39][15]="40,00";gridFinance[40]=[];gridFinance[40][13]="TOTAL EFETIVO DO CICLO";gridFinance[40][15]="140,00";
 const pastFinance=structuredClone(gridFinance);
-pastFinance[2][13]="Carro";pastFinance[2][14]="Pagamento de teste anterior";pastFinance[2][15]="25,00";pastFinance[2][16]="Reserva · L11";pastFinance[39][15]="25,00";pastFinance[40][15]="125,00";
+pastFinance[1][6]="R$ 800,00";pastFinance[2][13]="Carro";pastFinance[2][14]="Pagamento de teste anterior";pastFinance[2][15]="25,00";pastFinance[2][16]="Reserva · L11";pastFinance[39][15]="25,00";pastFinance[40][15]="125,00";
 
 summary[39]=["Gastos efetivos consolidados"];
 summary[40]=["Categoria",...Array.from({length:12},(_,i)=>"Ciclo "+(i+1)),"Sem mês informado","Total anual","Média dos meses","% do total"];
@@ -68,7 +70,7 @@ async function run(){
  let browser;try{
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
   const ctx=await browser.newContext({viewport:{width:Number(process.env.AGENDA_TEST_WIDTH||393),height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
-  let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
+  let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,calendarMode="normal",financeReadFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
   await ctx.route("**/*",async route=>{
@@ -78,9 +80,13 @@ async function run(){
    if(method==="OPTIONS")return route.fulfill({status:204,headers:cors});
    calls.push({origin:u.origin,path:u.pathname,method});
    if(offline)return route.abort("internetdisconnected");
-   if(u.hostname==="accounts.google.com"&&u.pathname==="/gsi/client")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:"${fakeToken}",expires_in:3600}),0)})}}};`});
+   if(u.hostname==="accounts.google.com"&&u.pathname==="/gsi/client")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>{if(window.__fixtureDenyGoogle){window.__fixtureDenyGoogle=false;o.error_callback({type:"popup_closed"});window.__fixtureAuthDenied=true;}else{o.callback({access_token:"${fakeToken}",expires_in:3600})}},0)})}}};`});
    if(method==="GET"&&u.hostname==="www.googleapis.com"&&u.pathname.includes("/calendar/v3/calendars/")){
      assert.equal(req.headers().authorization,"Bearer "+fakeToken);
+     if(calendarMode!=="normal"&&u.pathname.includes("/primary/events")){
+       if(u.searchParams.get("pageToken")==="fixture-second")return calendarMode==="partial"?reply(route,{error:{message:"Erro simulado durante a página 2"}},503):reply(route,{items:[{...shift,id:"fixture-replacement",description:"P9"}]});
+       return reply(route,{items:[],nextPageToken:"fixture-second"});
+     }
      return reply(route,{items:u.pathname.includes("/primary/events")?[shift]:[]});
    }
    if(method==="GET"&&u.hostname==="sheets.googleapis.com"){
@@ -89,6 +95,7 @@ async function run(){
      if(![finance,fixed].includes(id)){unexpected.push(dec);return reply(route,{},403)}
      if(!dec.includes("/values/"))return reply(route,{properties:{title:id===fixed?"Escala Fixa":baseTitle},sheets:(id===fixed?["Escala Fixa"]:["Salário","Resumo Gastos",past,current,"Gastos Padrão"]).map(title=>({properties:{title}}))});
      const tab=(/\/values\/'([^']+)'!/.exec(dec)||[])[1];
+     if(financeReadFail&&id===finance&&tab===past)return reply(route,{error:{message:"Falha de leitura simulada da aba de novembro"}},503);
      const values=tab==="Escala Fixa"?fixedGrid():tab==="Salário"?salary():tab==="Resumo Gastos"?summary:tab===past?pastFinance:gridFinance;
      return reply(route,{range:tab,values});
    }
@@ -144,7 +151,17 @@ async function run(){
   const visible=(sel)=>page.locator(sel).first().waitFor({state:"visible",timeout:10000});
   const active=async(s)=>assert.equal(await page.locator("#sal .gseg .on").textContent(),s);
   const noErr=()=>assert.deepEqual(errors,[]);
+  // Fechar o popup de OAuth não autentica, não consulta dados e permite tentar de novo.
+  await page.getByRole("button",{name:"Entrar com Google"}).waitFor({state:"visible"});
+  await page.evaluate(()=>{window.__fixtureDenyGoogle=true});
   await page.getByRole("button",{name:"Entrar com Google"}).click();
+  await page.waitForFunction(()=>window.__fixtureAuthDenied===true);
+  await page.waitForFunction(()=>!document.getElementById("sync").classList.contains("spin"));
+  assert.equal(await page.evaluate(()=>localStorage.getItem("gt")),null);
+  assert(!calls.some(x=>x.path.includes("/calendar/")||x.origin==="https://sheets.googleapis.com"),"denial must not reach provider");
+  await page.getByRole("button",{name:"Entrar com Google"}).click();
+  await page.waitForFunction(()=>!!localStorage.getItem("gt"));
+  await page.locator("#sync").click();
   await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
   assert(calls.some(x=>x.path.includes("/calendar/"))); assert(!calls.some(x=>x.origin===tunnel));
   const calendarCalls=()=>calls.filter(x=>x.path.includes("/calendar/")).length;
@@ -156,6 +173,28 @@ async function run(){
   await page.locator("#sync").click();
   await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
   assert(calendarCalls()>previousCalendarCalls,"atualização explícita consulta mesmo dentro da janela");
+  // Uma falha após o primeiro lote não apaga o calendário conhecido; uma
+  // nova resposta integral pode substituir um plantão que saiu da agenda.
+  await nav("Agenda").dblclick();await visible("#grid");
+  const shiftsInMonth=async()=>(await page.locator('#grid .dc[data-d="2026-12-22"] .month-chip').allTextContents()).map(x=>x.replace(/\s+/g," ").trim());
+  await page.waitForFunction(()=>document.querySelectorAll('#grid .dc[data-d="2026-12-22"] .month-chip').length>0);
+  const beforePageFailure=await shiftsInMonth();
+  assert(beforePageFailure.join(" ").includes("P3"));
+  calendarMode="partial";const failureAt=calls.length;
+  await page.locator("#sync").click();
+  await page.waitForFunction(()=>!document.getElementById("sync").classList.contains("spin"));
+  assert(!((await page.locator("#stat").textContent()).includes("Sincronizado")),"falha da página 2 deve ser informada");
+  assert.deepEqual(await shiftsInMonth(),beforePageFailure,"a página incompleta não substitui a cópia exibida");
+  assert(calls.slice(failureAt).some(x=>x.path.includes("/calendar/")));
+  calendarMode="replacement";
+  await page.locator("#sync").click();
+  await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"));
+  assert((await shiftsInMonth()).join(" ").includes("P9"));
+  assert(!(await shiftsInMonth()).join(" ").includes("P3"));
+  calendarMode="normal";
+  await page.locator("#sync").click();
+  await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"));
+
 
   await nav("Agenda").dblclick();await visible("#grid");
   // Mesma sequência de toque horizontal captada no Android.
@@ -217,15 +256,24 @@ async function run(){
   assert.match(await extraModal.innerText(),/Novembro 2026[\s\S]*Carro[\s\S]*Pagamento de teste anterior · Reserva/);
   assert(!(await extraModal.innerText()).includes("L11"));assert(!(await extraModal.innerText()).includes("Saúde"));
   await extraModal.getByRole("button",{name:"Fechar detalhes"}).click();
+  assert.match(await page.locator("#sal .g-budget").innerText(),/800,00/);
 
   await page.getByRole("button",{name:"Próximo ciclo",exact:true}).click();
+  assert.match(await page.locator("#sal .g-budget").innerText(),/900,00/);
   await page.locator(".gcurrent-period").click();
   await shot("gastos-lista");
   assert.equal(await page.getByRole("dialog",{name:"Escolher ciclo de gastos"}).getByRole("button",{name:/Dezembro.*ciclo atual/i}).getAttribute("aria-pressed"),"true");
   await page.getByRole("button",{name:/Novembro/}).click();
   assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
+  // Falha isolada na planilha: o ciclo salvo e seus valores permanecem.
+  financeReadFail=true;
   await page.reload();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
+  await page.getByText(/^Cópia salva\. Alterações ficam neste aparelho até a sincronização\.$/).waitFor({state:"visible"});
+  assert.match(await page.locator("#sal .g-effective").innerText(),/Gasto efetivo[\s\S]*125,00/);
+  assert.match(await page.locator("#sal .g-budget").innerText(),/800,00/);
+  financeReadFail=false;
+  await page.reload();await visible(".gcurrent-period");await active("Gastos");
   await tab("Salário").click();await active("Salário");await visible("#sal .gcurrent-period");
   await checkCompactFinance("Salário");
   const financePeriod=page.locator("#sal .gcurrent-period");
@@ -234,9 +282,11 @@ async function run(){
    const r=el.getBoundingClientRect();return r.width>=43.9&&r.left>=0&&r.right<=document.documentElement.clientWidth+1&&el.scrollWidth<=el.clientWidth+1
   },selector);
   assert.match(await financePeriod.textContent(),/Dezembro 2026.*Competência/);
+  const aReceber=()=>page.locator("#sal .sh .big").first().innerText();
+  assert.match(await aReceber(),/2\.950,00/);
   await shot("salario-seletor");
   await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
-  assert.match(await financePeriod.textContent(),/Novembro 2026/);
+  assert.match(await financePeriod.textContent(),/Novembro 2026/);assert.match(await aReceber(),/2\.850,00/);
   await financePeriod.click();
   const salaryDialog=page.getByRole("dialog",{name:"Escolher competência do salário"});
   assert.equal(await salaryDialog.locator(".gcycle-card").count(),14);
@@ -248,10 +298,10 @@ async function run(){
   await financePeriod.click();
   await salaryDialog.getByRole("button",{name:/Janeiro 2027.*Prévia/}).click();
   assert.match(await financePeriod.textContent(),/Janeiro 2027.*Prévia/);
-  await page.getByText(/fora do ano principal/).waitFor({state:"visible"});
+  await page.getByText(/fora do ano principal/).waitFor({state:"visible"});assert.match(await aReceber(),/3\.050,00/);
   await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
   assert.match(await financePeriod.textContent(),/Dezembro 2026/);
-  await page.reload();await visible("#sal .gcurrent-period");await active("Salário");
+  await page.reload();await visible("#sal .gcurrent-period");await active("Salário");assert.match(await aReceber(),/2\.950,00/);
   await tab("Resumo anual").click();await active("Resumo anual");await checkCompactFinance("Resumo anual");await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
   await visible("#sal .g-effective-annual");
   assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto[\s\S]*340,00[\s\S]*Média mensal[\s\S]*340,00[\s\S]*40,00 sem mês informado/i);
@@ -341,6 +391,10 @@ async function run(){
   await new Promise(r=>{server.close(r);server.closeAllConnections()});
   await page.reload();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);
+  assert.match(await page.locator("#sal .g-effective").innerText(),/Gasto efetivo[\s\S]*140,00/);
+  assert.match(await page.locator("#sal .g-budget").innerText(),/900,00/);
+  await tab("Salário").click();await active("Salário");await visible("#sal .sh .big");
+  assert.match(await aReceber(),/2\.950,00/);
   assert.equal(await page.evaluate(async()=>{try{await fetch("version.json?network-only="+Math.random(),{cache:"no-store"});return true}catch{return false}}),false);
   noErr();assert.deepEqual(unexpected,[]);
   console.log("OK navegador completo: autenticação simulada, calendário, salário, gastos/ciclos, resumo, escala fixa, bot/aparelhos, ajustes e cópia offline.");

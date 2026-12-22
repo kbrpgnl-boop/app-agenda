@@ -32,6 +32,9 @@ const gridFinance=Array.from({length:35},()=>[]);
 gridFinance[0]=["Categoria","Total","Cartão","","","","Restante","","Salário do mês"];
 gridFinance[1]=["","",100,"","","","R$ 900,00","","R$ 1000,00"];
 gridFinance[2]=["Alimentação","100,00","100,00"];
+gridFinance[5][8]="trabalho";gridFinance[6][8]="100";
+gridFinance[7][8]="previsão gastos";gridFinance[8][8]="200";
+
 const summary=[["Categoria","01/11 - 30/11","01/12 - 31/12","Total da categoria","Média"],["Alimentação","100,00","200,00","300,00","150,00"],["TOTAL GASTO","100,00","200,00","300,00","150,00"]];
 gridFinance[0][13]="Despesas efetivas fora da tabela principal";
 for(const [j,x] of ["Categoria","Descrição","Valor","Origem"].entries())gridFinance[1][13+j]=x;
@@ -175,6 +178,12 @@ async function run(){
   await nav("Salário").click();await active("Gastos");await visible(".gcurrent-period");await checkCompactFinance("Gastos");console.log("OK: login e agenda");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro 2026.*01\/12 – 31\/12.*Ciclo atual/i);
   await visible("#sal .g-effective");
+  assert.match(await page.locator("#sal .g-effective h4").textContent(),/^Gastos extras e da reserva/);
+  assert(await page.getByText(/^Planejamento até o fim do ciclo/).first().isVisible());
+  assert(await page.getByText(/^Saldo e ajustes/).first().isVisible());
+  const secondary=await page.locator("#sal .gact.gla button").evaluateAll(items=>items.map(x=>({w:x.getBoundingClientRect().width,h:x.getBoundingClientRect().height})));
+  assert(secondary.length>=2&&secondary.every(x=>x.w>=44&&x.w<145&&x.h>=44&&x.h<=48),JSON.stringify(secondary));
+
   assert.match(await page.locator("#sal .g-effective").innerText(),/Gasto efetivo[\s\S]*140,00/);
   assert.match(await page.locator("#sal .g-budget").innerText(),/900,00/);
 
@@ -223,11 +232,16 @@ async function run(){
   await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
   assert.match(await financePeriod.textContent(),/Dezembro 2026/);
   await page.reload();await visible("#sal .gcurrent-period");await active("Salário");
-  await tab("Resumo").click();await active("Resumo");await checkCompactFinance("Resumo");await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
+  await tab("Resumo anual").click();await active("Resumo anual");await checkCompactFinance("Resumo anual");await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
   await visible("#sal .g-effective-annual");
-  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto efetivo[\s\S]*340,00[\s\S]*Sem mês informado[\s\S]*40,00/);
-  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Conferência pessoal/);
-  await page.reload();await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo");
+  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto[\s\S]*340,00[\s\S]*Média mensal[\s\S]*340,00[\s\S]*40,00 sem mês informado/i);
+  assert.equal(await page.locator("#sal .g-annual-categories").count(),1);
+  assert.equal(await page.locator("#sal .g-annual-categories .gcat").filter({hasText:"FIES"}).count(),1);
+  assert.match(await page.locator("#sal .g-annual-categories").innerText(),/FIES[\s\S]*40,00[\s\S]*Média/);
+  await page.locator("#sal .g-annual-categories").getByRole("button",{name:"Média",exact:true}).click();
+  assert.equal(await page.locator("#sal .g-annual-categories").getByRole("button",{name:"Média",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.match(await page.locator("#sal .g-annual-categories").innerText(),/FIES[\s\S]*40,00[\s\S]*Total/);
+  await page.reload();await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo anual");
   await nav("Salário").dblclick();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);noErr();
   console.log("OK: navegação financeira");await nav("Escala fixa").click();await visible("#fx .fxw");assert(await page.locator("#app>header #mt").isVisible());assert((await page.locator("#app>header").boundingBox()).height<=60,"cabeçalho compacto da escala fixa");assert.equal(await page.locator("#fx .fxw").count(),4);
@@ -247,7 +261,7 @@ async function run(){
   assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"somente botão explícito consulta fonte");
 
   // Atalhos do bot: oito opções, duas linhas e alvo físico de pelo menos 44x44px.
-  const labels=["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Aparelhos","Saúde"];
+  const labels=["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Aparelhos","Status"];
   async function measureBotGrid(expectedCount,expectedRows){
     const m=await page.locator("#botp .bt").evaluate(g=>{
       const gr=g.getBoundingClientRect();return {width:innerWidth,gridWidth:gr.width,height:gr.height,scrollWidth:g.scrollWidth,clientWidth:g.clientWidth,rows:[...g.querySelectorAll("button")].filter(e=>getComputedStyle(e).display!=="none").map(e=>{const r=e.getBoundingClientRect(),l=e.lastElementChild,i=e.firstElementChild,q=l.getBoundingClientRect();return {label:l.textContent,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,labelOverflow:l.scrollWidth>l.clientWidth+1||q.right>r.right+1||q.left<r.left-1,icon:i.querySelector("svg")!==null}})};
@@ -269,7 +283,7 @@ async function run(){
     await today.evaluate(e=>e.style.display="none");
   }
   await page.setViewportSize({width:393,height:852});
-  for(const item of ["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Saúde"]){
+  for(const item of ["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Status"]){
    await page.locator("#botp .bt").getByRole("button",{name:item,exact:true}).click();
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
    noErr();

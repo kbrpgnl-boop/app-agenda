@@ -54,3 +54,22 @@ A versão 27 é gerada a partir dos 28 arquivos de `src/`. O HTML gerado tem
 240.818 bytes e SHA-256 `d4767f6f500b68d5384b435cd35c7fe48a270ca4c29cecbe2bce91ccc7f67031`.
 Preserve o service worker e os demais arquivos de implantação existentes.
 Nunca publique configurações particulares ou os instaladores do bot neste repositório.
+
+## Homologação — antes de publicar
+
+A branch `homologacao` é independente da produção (`main`). Nunca configure o GitHub Pages para servir essa branch. Teste a alteração e o HTML final juntos, a partir da mesma revisão; não promova separadamente arquivos de fonte e HTML.
+
+1. Atualize `homologacao` a partir da revisão atual de `main`.
+2. Edite as fontes, gere o HTML com `node build.cjs` e execute `node check.cjs`.
+3. Envie o conjunto completo para `homologacao` e aguarde a verificação **App completo em Chromium**. Ela abre o HTML real numa origem localhost isolada em um navegador com viewport móvel, com datas e respostas de teste, sem Google, Telegram ou Sinapse reais. Um erro de JavaScript ou navegação reprovam o teste. O modo sem conexão é testado com respostas externas bloqueadas; o cache do service worker é verificado pelo teste específico.
+4. Só após os testes passarem, revise o diff, obtenha a aprovação da versão e promova a mesma revisão (fontes, HTML, version.json e testes) para `main`. Confira o deploy do GitHub Pages e repita os atalhos principais no app publicado. Não use a conta pessoal para testar o ambiente.
+5. Em caso de regressão, não publique outra alteração sem verificar novamente a versão inteira. Preserve um commit de produção anterior conhecido.
+
+Para replicar a homologação localmente:
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npx playwright install chromium --with-deps --only-shell
+npm test
+```
+
+O teste de navegador usa somente planilhas, horários, chaves e tokens fictícios. Não exporte credenciais, dumps de agenda ou dados do bot para GitHub. Login real no Android, rede do HC e Termux em produção ainda são verificações separadas.

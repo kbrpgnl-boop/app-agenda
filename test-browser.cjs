@@ -234,8 +234,13 @@ async function run(){
   await page.reload();await visible("#sal .gcurrent-period");await active("Salário");
   await tab("Resumo anual").click();await active("Resumo anual");await checkCompactFinance("Resumo anual");await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
   await visible("#sal .g-effective-annual");
-  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto efetivo[\s\S]*340,00[\s\S]*Sem mês informado[\s\S]*40,00/);
-  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Conferência pessoal/);
+  assert.match(await page.locator("#sal .g-effective-annual").innerText(),/Total gasto[\s\S]*340,00[\s\S]*Média mensal[\s\S]*340,00[\s\S]*40,00 sem mês informado/i);
+  assert.equal(await page.locator("#sal .g-annual-categories").count(),1);
+  assert.equal(await page.locator("#sal .g-annual-categories .gcat").filter({hasText:"FIES"}).count(),1);
+  assert.match(await page.locator("#sal .g-annual-categories").innerText(),/FIES[\s\S]*40,00[\s\S]*Média/);
+  await page.locator("#sal .g-annual-categories").getByRole("button",{name:"Média",exact:true}).click();
+  assert.equal(await page.locator("#sal .g-annual-categories").getByRole("button",{name:"Média",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.match(await page.locator("#sal .g-annual-categories").innerText(),/FIES[\s\S]*40,00[\s\S]*Total/);
   await page.reload();await page.getByText(/^(Por categoria|Por categoria \(tabela principal\))$/).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo anual");
   await nav("Salário").dblclick();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);noErr();
@@ -256,7 +261,7 @@ async function run(){
   assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"somente botão explícito consulta fonte");
 
   // Atalhos do bot: oito opções, duas linhas e alvo físico de pelo menos 44x44px.
-  const labels=["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Aparelhos","Status do bot"];
+  const labels=["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Aparelhos","Status"];
   async function measureBotGrid(expectedCount,expectedRows){
     const m=await page.locator("#botp .bt").evaluate(g=>{
       const gr=g.getBoundingClientRect();return {width:innerWidth,gridWidth:gr.width,height:gr.height,scrollWidth:g.scrollWidth,clientWidth:g.clientWidth,rows:[...g.querySelectorAll("button")].filter(e=>getComputedStyle(e).display!=="none").map(e=>{const r=e.getBoundingClientRect(),l=e.lastElementChild,i=e.firstElementChild,q=l.getBoundingClientRect();return {label:l.textContent,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,labelOverflow:l.scrollWidth>l.clientWidth+1||q.right>r.right+1||q.left<r.left-1,icon:i.querySelector("svg")!==null}})};
@@ -278,7 +283,7 @@ async function run(){
     await today.evaluate(e=>e.style.display="none");
   }
   await page.setViewportSize({width:393,height:852});
-  for(const item of ["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Status do bot"]){
+  for(const item of ["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Status"]){
    await page.locator("#botp .bt").getByRole("button",{name:item,exact:true}).click();
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
    noErr();

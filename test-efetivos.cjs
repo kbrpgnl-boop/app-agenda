@@ -57,9 +57,8 @@ const add=page.children[0].children.at(-1);add.onclick();
   A.f[83][0]="Diferença de escopo (consolidado − conferência)";A.f[83][14]="-10";
   var out=g.GXAnnual(A);assert.equal(out.total,y===2026?234:200);assert.equal(out.periods.length,12);
   assert.equal(out.periods[1].value,null);
-  const el=new El("section");g.GXAnnualCard(el,A);
-  assert.match(el.textContent,/Total gasto efetivo/);assert.match(el.textContent,/não indica pagamento duplicado/);
-  assert.equal(/Incluído uma única vez/.test(el.textContent),y===2026)
+  assert.equal(out.avg,y===2026?234:200);assert.equal(out.count,1);
+  assert.equal(out.rows.find(x=>x.n==="FIES").avg,y===2026?34:0);
  }
  assert.equal(g.GXMonthly(sheet()),null);assert.equal(g.GXAnnual(sheet()),null);
  console.log("OK: despesas separadas, sem dupla contagem, reserva protegida, lançamento via fila, resumo 2026/27 e compatibilidade.")

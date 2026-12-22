@@ -47,7 +47,7 @@ async function run(){
  let browser;try{
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
-  let calls=[],unexpected=[],errors=[],offline=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
+  let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
   await ctx.route("**/*",async route=>{
@@ -87,7 +87,18 @@ async function run(){
       central.vagas={txt:"Consulta de teste concluída",ts:Math.floor(Date.parse("2026-12-22T12:00:00Z")/1000),origem:"bot"};return reply(route,{...central.vagas,rodando:false});
     }
     if(u.pathname==="/app/aparelhos")return reply(route,{itens:[{id:"fixture",nome:"Aparelho de teste",tipo:"Android",via:"local",visto:1766404800,eu:true,bloqueado:false}]});
-    if(u.pathname==="/app/saude")return reply(route,{processos:{bot:true,servidor:true,tunel:true},livre_mb:1000,agora:1766404800,inicio_servidor:1766404800,arquivos:{}});
+    if(u.pathname==="/app/saude"){
+     if(healthFail)return reply(route,{error:{message:"Teste indisponível"}},500);
+     const s={processos:{bot:true,servidor:true,tunel:true},livre_mb:1000,agora:1766404800,inicio_servidor:1766404800,arquivos:{}};
+     if(healthModern)s.rotinas={versao:1,cron:"ok",verificado:1766404800,itens:[
+      {nome:"Salario",estado:"codigo_zero",codigo:0,fim:1766404750,duracao_s:123},
+      {nome:"Conferir escala",estado:"incompleta",codigo:0,fim:1766404749,duracao_s:45},
+      {nome:"Backup",estado:"erro",codigo:1,fim:1766404748,duracao_s:null},
+      {nome:"Pulso",estado:"sem_registro",codigo:null,fim:null,duracao_s:null},
+      {nome:"Sincronizar",estado:"nao_executada",codigo:75,fim:1766404700,duracao_s:null}
+     ]};
+     return reply(route,s);
+    }
     if(u.pathname==="/app/holerite-comparacao")return reply(route,{estado:"indisponivel"});
     if(u.pathname==="/app/hoje")return reply(route,{mostrar:false});
     if(u.pathname.startsWith("/app/texto/"))return reply(route,{txt:"Dados sintéticos do bot",ts:1766404800,rodando:false});
@@ -115,6 +126,16 @@ async function run(){
   await page.getByRole("button",{name:"Entrar com Google"}).click();
   await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
   assert(calls.some(x=>x.path.includes("/calendar/"))); assert(!calls.some(x=>x.origin===tunnel));
+  const calendarCalls=()=>calls.filter(x=>x.path.includes("/calendar/")).length;
+  const previousCalendarCalls=calendarCalls();
+  await page.clock.setFixedTime(new Date("2026-12-22T12:03:00Z"));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(125);
+  assert.equal(calendarCalls(),previousCalendarCalls,"voltar ao app em até cinco minutos não repete a consulta");
+  await page.locator("#sync").click();
+  await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
+  assert(calendarCalls()>previousCalendarCalls,"atualização explícita consulta mesmo dentro da janela");
+
   await nav("Agenda").dblclick();await visible("#grid");
   // Mesma sequência de toque horizontal captada no Android.
   await page.locator("#grid").evaluate(el=>{
@@ -159,6 +180,27 @@ async function run(){
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
    noErr();
   }
+  // Saúde consulta apenas metadados locais; abrir ou recarregar não dispara fontes.
+  const health=page.getByLabel("Estado das rotinas agendadas");
+  await health.getByText("Salario",{exact:true}).waitFor({state:"visible"});
+  assert.match(await health.innerText(),/Sem erro sinalizado pelo comando \(código 0\)/);
+  assert.match(await health.innerText(),/Duração: 2min 3s/);
+  assert.match(await health.innerText(),/Checagem incompleta/);
+  assert.match(await health.innerText(),/Erro \(código 1\)/);
+  assert.match(await health.innerText(),/Sem registro de término/);
+  assert.match(await health.innerText(),/Duração: Não registrada/);
+  assert.match(await health.innerText(),/Sem execução confirmada/);
+  const startCheck=calls.length;
+  healthModern=false;await health.getByRole("button",{name:"↻ Atualizar registros"}).click();
+  await health.getByText(/Esta versão do servidor ainda não fornece/).waitFor({state:"visible"});
+  assert(!calls.slice(startCheck).some(x=>x.origin===tunnel&&x.path!=="/app/saude"),"Atualizar registros não chama outras rotas do bot");
+  healthFail=true;await health.getByRole("button",{name:"↻ Atualizar registros"}).click();
+  await health.getByText(/Não foi possível consultar os registros agora/).waitFor({state:"visible"});
+  healthModern=true;healthFail=false;
+  await nav("Agenda").click();const hcall=calls.length;
+  await page.locator("#botdot").click();
+  await health.getByText("Salario",{exact:true}).waitFor({state:"visible"});
+  assert(!calls.slice(hcall).some(x=>x.origin===tunnel&&x.path!=="/app/saude"),"Abrir Saúde não dispara rotinas ou cópias");
   await nav("Ajustes").click();await visible("#ovd.on");noErr();
   await page.getByRole("heading",{name:"Ajustes"}).waitFor({state:"visible"});
   // Sem rede externa, a página real continua carregando dados já salvos.

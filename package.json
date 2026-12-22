@@ -1,0 +1,12 @@
+{
+  "name": "agenda-homologacao",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node check.cjs && node test-browser.cjs",
+    "test:browser": "node test-browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,156 @@
+"use strict";
+// Testa o HTML real em Chromium, em uma origem localhost e com serviços fictícios.
+// Nunca usa os dados, tokens, links de túnel ou contas reais.
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
+const {chromium}=require("playwright");
+const finance="fixture-finance-00000000000000001",fixed="fixture-fixed-0000000000000000001",past="Gastos 01/11 - 30/11",current="Gastos 01/12 - 31/12",baseTitle="Gastos 2026";
+const staticRoot=process.env.AGENDA_TEST_DIR?path.resolve(process.env.AGENDA_TEST_DIR):__dirname;
+const fakeToken="fake-oauth-token-for-test",fakeKey="fake-key-only-for-test-0123456789";
+const tunnel="https://fixture-browser-test.trycloudflare.com";
+const files={"index.html":"text/html; charset=utf-8","version.json":"application/json","sw.js":"text/javascript","manifest.webmanifest":"application/manifest+json","icon-192.png":"image/png","icon-512.png":"image/png"};
+const months=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+function salary(){
+ const r=Array.from({length:613},()=>[]);
+ r[318]=["","","","","","SALARIO_ANUAL_V1"];
+ for(let i=0;i<14;i++){
+   const n=319+21*i; r[n]=["Mês - "+months[i%12]+" "+(i<12?2026:2027),"","","","",i<12?"Projeção":"Prévia pela agenda"];
+   r[n+1]=["Total","","2000,00"];r[n+2]=["Instituição","Qtd","Valor"];
+   r[n+3]=["HC Campus","1","2000,00"];r[n+4]=["Total Plantões","1","2000,00"];
+   r[n+5]=["Líquido","","2000,00"];
+ }
+ return r
+}
+function fixedGrid(){
+ const r=Array.from({length:80},()=>[]);
+ for(const [start,title,hospital] of [[0,"ESCALA FIXA","HC"],[12,"SINAPSE","BP"]]){
+  r[start]=[title];
+  for(let i=0;i<4;i++){let n=start+2+2*i;r[n]=["Sem "+(i+1),"MT",hospital];r[n+1]=["","N","","SC"]}
+ }
+ r[79]=Array(10).fill("").concat("ESCALA_FIXA_PESSOAL_V1");return r
+}
+const gridFinance=Array.from({length:35},()=>[]);
+gridFinance[0]=["Categoria","Total","Cartão","","","","Restante","","Salário do mês"];
+gridFinance[1]=["","",100,"","","","R$ 900,00","","R$ 1000,00"];
+gridFinance[2]=["Alimentação","100,00","100,00"];
+const summary=[["Categoria","01/11 - 30/11","01/12 - 31/12","Total da categoria","Média"],["Alimentação","100,00","200,00","300,00","150,00"],["TOTAL GASTO","100,00","200,00","300,00","150,00"]];
+const shift={id:"test-shift",status:"confirmed",summary:"HC Campus",description:"P3",start:{dateTime:"2026-12-22T07:00:00-03:00"},end:{dateTime:"2026-12-22T19:00:00-03:00"},colorId:"11"};
+function serve(){return new Promise(resolve=>{
+ const server=http.createServer((req,res)=>{
+   const pn=new URL(req.url,"http://localhost").pathname;
+   const name=pn==="/app-agenda/"?"index.html":pn.startsWith("/app-agenda/")?pn.slice("/app-agenda/".length):"";
+   if(!Object.hasOwn(files,name)||!fs.existsSync(path.join(staticRoot,name))){res.writeHead(404);res.end();return}
+   res.writeHead(200,{"Content-Type":files[name],"Cache-Control":"no-store"});res.end(fs.readFileSync(path.join(staticRoot,name)))
+ });server.listen(0,"127.0.0.1",()=>resolve(server))
+})}
+async function run(){
+ const server=await serve(),origin="http://127.0.0.1:"+server.address().port,url=origin+"/app-agenda/";
+ let browser;try{
+  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+  const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
+  let calls=[],unexpected=[],errors=[],offline=false;
+  const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
+  const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
+  await ctx.route("**/*",async route=>{
+   const req=route.request(),u=new URL(req.url()),method=req.method();
+   if(u.origin===origin)return offline?route.abort("internetdisconnected"):route.continue();
+   // Toda requisição externa é interceptada: nenhuma conta de verdade.
+   if(method==="OPTIONS")return route.fulfill({status:204,headers:cors});
+   calls.push({origin:u.origin,path:u.pathname,method});
+   if(offline)return route.abort("internetdisconnected");
+   if(u.hostname==="accounts.google.com"&&u.pathname==="/gsi/client")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:"${fakeToken}",expires_in:3600}),0)})}}};`});
+   if(method==="GET"&&u.hostname==="www.googleapis.com"&&u.pathname.includes("/calendar/v3/calendars/")){
+     assert.equal(req.headers().authorization,"Bearer "+fakeToken);
+     return reply(route,{items:u.pathname.includes("/primary/events")?[shift]:[]});
+   }
+   if(method==="GET"&&u.hostname==="sheets.googleapis.com"){
+     assert.equal(req.headers().authorization,"Bearer "+fakeToken);
+     let dec=decodeURIComponent(u.pathname),id=dec.split("/")[3];
+     if(![finance,fixed].includes(id)){unexpected.push(dec);return reply(route,{},403)}
+     if(!dec.includes("/values/"))return reply(route,{properties:{title:id===fixed?"Escala Fixa":baseTitle},sheets:(id===fixed?["Escala Fixa"]:["Salário","Resumo Gastos",past,current,"Gastos Padrão"]).map(title=>({properties:{title}}))});
+     const tab=(/\/values\/'([^']+)'!/.exec(dec)||[])[1];
+     const values=tab==="Escala Fixa"?fixedGrid():tab==="Salário"?salary():tab==="Resumo Gastos"?summary:gridFinance;
+     return reply(route,{range:tab,values});
+   }
+   if(u.pathname==="/ping"&&method==="GET"&&[tunnel,"http://localhost:8765","http://127.0.0.1:8765"].includes(u.origin))
+    return req.headers()["x-key"]===fakeKey?reply(route,{ok:true}):reply(route,{},401);
+   if(u.origin===tunnel&&method==="GET"){
+    assert.equal(req.headers()["x-key"],fakeKey);
+    if(u.pathname==="/app/aparelhos")return reply(route,{itens:[{id:"fixture",nome:"Aparelho de teste",tipo:"Android",via:"local",visto:1766404800,eu:true,bloqueado:false}]});
+    if(u.pathname==="/app/saude")return reply(route,{processos:{bot:true,servidor:true,tunel:true},livre_mb:1000,agora:1766404800,inicio_servidor:1766404800,arquivos:{}});
+    if(u.pathname==="/app/holerite-comparacao")return reply(route,{estado:"indisponivel"});
+    if(u.pathname==="/app/hoje")return reply(route,{mostrar:false});
+    if(u.pathname.startsWith("/app/texto/"))return reply(route,{txt:"Dados sintéticos do bot",ts:1766404800,rodando:false});
+    if(u.pathname.startsWith("/app/"))return reply(route,{itens:[]});
+   }
+   unexpected.push(method+" "+u.hostname+u.pathname);return route.abort("blockedbyclient");
+  });
+  await ctx.addInitScript(({finance,fixed,fakeKey,tunnel})=>{
+   if(location.protocol!=="http:"||localStorage.getItem("fixture-init"))return;
+   localStorage.setItem("fixture-init","1");localStorage.setItem("google-mode","direct");
+   localStorage.setItem("gid",finance);localStorage.setItem("gl",JSON.stringify([{id:finance,n:"Gastos 2026"}]));
+   localStorage.setItem("fx-workbook-v2",fixed);localStorage.setItem("fid",fixed);
+   localStorage.setItem("bk",fakeKey);localStorage.setItem("bu",tunnel);
+   localStorage.setItem("dv","a".repeat(32));
+  },{finance,fixed,fakeKey,tunnel});
+  const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(m.type()==="error"&&/ReferenceError|TypeError|SyntaxError/.test(m.text()))errors.push(m.text())});
+  await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));await page.goto(url);
+  const nav=(s)=>page.locator("#nav").getByRole("button",{name:s,exact:true});
+  const tab=(s)=>page.locator("#sal .gseg").getByRole("button",{name:s,exact:true});
+  const visible=(sel)=>page.locator(sel).first().waitFor({state:"visible",timeout:10000});
+  const active=async(s)=>assert.equal(await page.locator("#sal .gseg .on").textContent(),s);
+  const noErr=()=>assert.deepEqual(errors,[]);
+  await page.getByRole("button",{name:"Entrar com Google"}).click();
+  await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
+  assert(calls.some(x=>x.path.includes("/calendar/"))); assert(!calls.some(x=>x.origin===tunnel));
+  await nav("Agenda").dblclick();await visible("#grid");
+  // Mesma sequência de toque horizontal captada no Android.
+  await page.locator("#grid").evaluate(el=>{
+   const finger=x=>new Touch({identifier:1,target:el,clientX:x,clientY:150});
+   el.dispatchEvent(new TouchEvent("touchstart",{touches:[finger(300)],bubbles:true}));
+   el.dispatchEvent(new TouchEvent("touchend",{changedTouches:[finger(80)],bubbles:true}));
+  });
+  assert.match(await page.locator("#mt").textContent(),/janeiro/i);
+  await nav("Agenda").dblclick();
+  await visible("#grid"); assert.match(await page.locator("#mt").textContent(),/dezembro/i);noErr();
+  await nav("Salário").click();await active("Gastos");await visible(".gcurrent-period");console.log("OK: login e agenda");
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);
+  await page.locator(".gcurrent-period").click();
+  await page.getByRole("button",{name:/Novembro/}).click();
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
+  await page.reload();await visible(".gcurrent-period");await active("Gastos");
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
+  await tab("Salário").click();await active("Salário");await visible("#sal .chs");
+  await page.reload();await visible("#sal .chs");await active("Salário");
+  await tab("Resumo").click();await active("Resumo");await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
+  await page.reload();await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo");
+  await nav("Salário").dblclick();await visible(".gcurrent-period");await active("Gastos");
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);noErr();
+  console.log("OK: navegação financeira");await nav("Escala fixa").click();await visible("#fx .fxw");assert.equal(await page.locator("#fx .fxw").count(),4);
+  await page.locator("#fx").getByRole("button",{name:"Editável",exact:true}).click();assert.equal(await page.locator("#fx .fxw").count(),4);noErr();
+  console.log("OK: Escala Fixa");await nav("Bot do celular").click();await visible("#botp.on");
+  await page.locator("#botp").getByRole("button",{name:"Aparelhos",exact:true}).click();
+  await page.getByText(/Aparelho de teste/).waitFor({state:"visible"});
+  for(const item of ["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Saúde"]){
+   await page.locator("#botp .bt").getByRole("button",{name:item,exact:true}).click();
+   assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
+   noErr();
+  }
+  await nav("Ajustes").click();await visible("#ovd.on");noErr();
+  await page.getByRole("heading",{name:"Ajustes"}).waitFor({state:"visible"});
+  // Sem rede externa, a página real continua carregando dados já salvos.
+  console.log("OK: bot e ajustes");await page.keyboard.press("Escape");
+  await nav("Salário").click();await visible(".gcurrent-period");
+  await page.waitForFunction(async()=>Boolean(navigator.serviceWorker.controller&&await caches.match(new URL("index.html",location.href).href)),null,{timeout:20000});
+  offline=true;await ctx.setOffline(true);
+  // Also stop the local origin so a reload cannot succeed via the network.
+  await new Promise(r=>{server.close(r);server.closeAllConnections()});
+  await page.reload();await visible(".gcurrent-period");await active("Gastos");
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);
+  assert.equal(await page.evaluate(async()=>{try{await fetch("version.json?network-only="+Math.random(),{cache:"no-store"});return true}catch{return false}}),false);
+  noErr();assert.deepEqual(unexpected,[]);
+  console.log("OK navegador completo: autenticação simulada, calendário, salário, gastos/ciclos, resumo, escala fixa, bot/aparelhos, ajustes e cópia offline.");
+  await ctx.close();
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

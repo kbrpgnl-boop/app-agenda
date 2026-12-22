@@ -8,34 +8,57 @@ function GCycleRange(x){
  if(x.s&&x.e&&x.s.slice(0,4)!==x.e.slice(0,4))a+="/"+x.s.slice(2,4);
  return a+" – "+z
 }
-function GTabs(){
- var list=GS.mt||[],m=h("div","gmod gcycle-modal"),bx=h("div","gcycle-sheet");m.appendChild(bx);
- m.setAttribute("role","presentation");bx.setAttribute("role","dialog");bx.setAttribute("aria-modal","true");bx.setAttribute("aria-label","Escolher ciclo de gastos");
+function GPeriodNav(e,list,i,opt){
+ var cur=list[i];if(!cur)return;
+ var nv=h("div","gnav"),pb=h("button","","‹"),nb=h("button","","›"),tt=h("button","gtt gcurrent-period");
+ pb.type=nb.type=tt.type="button";
+ pb.disabled=i<=0;nb.disabled=i>=list.length-1;
+ function move(index,which){if(!list[index])return;opt.pick(list[index]);var active=e.querySelector(which);if(active&&active.disabled)active=e.querySelector(".gcurrent-period");if(active)active.focus({preventScroll:true})}
+ pb.setAttribute("aria-label",opt.prev);pb.className="gperiod-prev";pb.onclick=function(){move(i-1,".gperiod-prev")};
+ nb.setAttribute("aria-label",opt.next);nb.className="gperiod-next";nb.onclick=function(){move(i+1,".gperiod-next")};
+ var title=opt.label(cur),detail=opt.detail(cur),badge=opt.badge(cur);
+ tt.setAttribute("aria-label",opt.action+": "+title+(detail?", "+detail:"")+(badge?", "+badge:""));tt.setAttribute("aria-haspopup","dialog");
+ tt.appendChild(h("b","",title+" ▾"));tt.appendChild(h("small","",detail));
+ if(badge)tt.appendChild(h("span","gcurrent-badge",badge));
+ tt.onclick=function(){GPeriodDialog(list,opt,cur,e)};
+ nv.appendChild(pb);nv.appendChild(tt);nv.appendChild(nb);e.appendChild(nv)
+}
+function GPeriodDialog(list,opt,cur,e){
+ var m=h("div","gmod gcycle-modal"),bx=h("div","gcycle-sheet");m.appendChild(bx);
+ m.setAttribute("role","presentation");bx.setAttribute("role","dialog");bx.setAttribute("aria-modal","true");bx.setAttribute("aria-label",opt.dialog);
  var prev=document.activeElement,close=h("button","gcycle-close","×"),head=h("div","gcycle-head"),title=h("div");
- function dismiss(refocus){m.remove();if(refocus&&prev&&prev.isConnected&&prev.focus)prev.focus()}
- m.onclick=function(ev){if(ev.target===m)dismiss(true)};
- bx.onkeydown=function(ev){if(ev.key==="Escape"){ev.preventDefault();dismiss(true)}};
- var plan=String(GS.title||"").trim();
- title.appendChild(h("h3","",plan||"Gastos"));
- title.appendChild(h("p","gcycle-hint","Escolha pelo mês de encerramento do ciclo"));
- close.type="button";close.setAttribute("aria-label","Fechar lista de ciclos");close.onclick=function(){dismiss(true)};head.appendChild(title);head.appendChild(close);bx.appendChild(head);
- var grid=h("div","gcycle-grid");
- list.filter(function(x){return !x.pad}).slice().reverse().forEach(function(x){
-  var selected=x.t===GS.tab,current=x===list.cur;
-  var bt=h("button","gcycle-card"+(selected?" on":"")+(current?" current":"")),top=h("div","gcycle-top");
+ function focus(n){if(n&&n.isConnected)n.focus({preventScroll:true})}
+ function dismiss(){m.remove();focus(prev)}
+ function pick(x){m.remove();opt.pick(x);focus(e.querySelector(".gcurrent-period"))}
+ m.onclick=function(ev){if(ev.target===m)dismiss()};
+ bx.onkeydown=function(ev){
+  if(ev.key==="Escape"){ev.preventDefault();dismiss()}
+  if(ev.key==="Tab"){
+   var buttons=Array.from(bx.querySelectorAll("button:not(:disabled)")),first=buttons[0],last=buttons[buttons.length-1];
+   if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();focus(last)}
+   if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();focus(first)}
+  }
+ };
+ title.appendChild(h("h3","",opt.heading));title.appendChild(h("p","gcycle-hint",opt.hint));
+ close.type="button";close.setAttribute("aria-label",opt.close);close.onclick=dismiss;head.appendChild(title);head.appendChild(close);bx.appendChild(head);
+ var grid=h("div","gcycle-grid"),items=list.filter(function(x){return !opt.extra(x)});
+ if(opt.reverse)items.reverse();
+ items.forEach(function(x){
+  var selected=x===cur,badge=opt.badge(x),label=opt.cardLabel?opt.cardLabel(x):opt.label(x),r=opt.detail(x);
+  var bt=h("button","gcycle-card"+(selected?" on":"")+(badge==="Ciclo atual"?" current":"")),top=h("div","gcycle-top");
   bt.type="button";bt.setAttribute("aria-pressed",String(selected));
-  bt.setAttribute("aria-label",GCycleLabel(x)+(GCycleRange(x)?", "+GCycleRange(x):"")+(current?", ciclo atual":"")+(selected?", selecionado":""));
-  top.appendChild(h("strong","",GCycleLabel(x)));top.appendChild(h("span","gcycle-check",selected?"✓":""));
-  bt.appendChild(top);var r=GCycleRange(x);if(r)bt.appendChild(h("small","gcycle-range",r));
-  if(current)bt.appendChild(h("span","gcycle-badge","Atual"));
-  bt.onclick=function(){GS.tab=x.t;dismiss(false);Re()};grid.appendChild(bt);
+  bt.setAttribute("aria-label",label+(r?", "+r:"")+(badge?", "+badge:""));
+  top.appendChild(h("strong","",label));top.appendChild(h("span","gcycle-check",selected?"✓":""));
+  bt.appendChild(top);if(r)bt.appendChild(h("small","gcycle-range",r));
+  if(badge)bt.appendChild(h("span","gcycle-badge",badge==="Ciclo atual"?"Atual":badge));
+  bt.onclick=function(){pick(x)};grid.appendChild(bt);
  });
- if(!grid.children.length)grid.appendChild(h("p","gcycle-hint","Nenhum ciclo disponível nesta planilha."));
+ if(!grid.children.length)grid.appendChild(h("p","gcycle-hint",opt.empty));
  bx.appendChild(grid);
  var footer=h("div","gcycle-footer");
- list.filter(function(x){return x.pad}).forEach(function(x){var selected=x.t===GS.tab,bt=h("button","gcycle-option"+(selected?" on":""),selected?"✓ Gastos padrão":"Gastos padrão");bt.type="button";bt.setAttribute("aria-pressed",String(selected));bt.onclick=function(){GS.tab=x.t;dismiss(false);Re()};footer.appendChild(bt)});
- var change=h("button","gcycle-option gcycle-change","Trocar planilha / ano");change.type="button";change.onclick=function(){dismiss(false);b.gchg=1;Re()};footer.appendChild(change);bx.appendChild(footer);
- document.body.appendChild(m);if(close.focus)close.focus({preventScroll:true})
+ list.filter(opt.extra).forEach(function(x){var selected=x===cur,bt=h("button","gcycle-option"+(selected?" on":""),(selected?"✓ ":"")+opt.label(x));bt.type="button";bt.setAttribute("aria-pressed",String(selected));bt.onclick=function(){pick(x)};footer.appendChild(bt)});
+ var change=h("button","gcycle-option gcycle-change","Trocar planilha / ano");change.type="button";change.onclick=function(){m.remove();b.gchg=1;Re();focus(e.querySelector(".gin"))};footer.appendChild(change);bx.appendChild(footer);
+ document.body.appendChild(m);focus(close)
 }
 async function GLoadTab(tab,rng,id,rev){
  try{

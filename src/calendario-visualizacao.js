@@ -115,7 +115,7 @@ function MChip(ev,day){
   var sinal=estado==="ambos"?"✓✓":estado==="escala"?"✓":estado==="diverge"?"⚠":"";
   if(sinal){chip.classList.add("has-visto");chip.appendChild(h("span","month-visto",sinal))}
   chip.dataset.monthWide=preferred
- }else chip=h("div","month-chip",full.replace(/\s+/g," ").trim());
+ }else chip=h("div","month-chip month-event",full.replace(/\s+/g," ").trim());
  chip.style.background=S(ev);
  chip.title=full+(estado==="ambos"?" · Escala publicada e Sinapse confirmados":estado==="escala"?" · Posição na escala publicada confirmada":estado==="diverge"?" · Divergência na conferência":"");;
  return chip
@@ -149,7 +149,7 @@ function N(){
   var old=date.querySelector(".more");if(old)old.remove();
   date.classList.remove("has-more");
   var chips=Array.from(list.children);
-  chips.forEach(function(chip){chip.style.display=""});
+  chips.forEach(function(chip){chip.style.display="";chip.classList.remove("month-wrap")});
   days.push({cell:cell,date:date,chips:chips})
  });
  if(!days.length)return;
@@ -167,6 +167,13 @@ function N(){
  days.forEach(function(day){
   if(!day.cell.getBoundingClientRect().height)return;
   var count=fits(day);
+  // Use apenas o espaço restante: a segunda linha nunca toma o lugar de outro evento.
+  for(var j=0;j<count;j++){
+   var entry=day.chips[j];
+   if(!entry.classList.contains("month-event")||entry.scrollWidth<=entry.clientWidth+1)continue;
+   entry.classList.add("month-wrap");
+   if(fits(day)<count)entry.classList.remove("month-wrap")
+  }
   day.chips.forEach(function(chip,i){
    if(i>=count){chip.style.display="none";return}
    if(chip.dataset.monthWide)fitMonthShift(chip)

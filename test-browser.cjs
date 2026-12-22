@@ -46,7 +46,7 @@ async function run(){
  const server=await serve(),origin="http://127.0.0.1:"+server.address().port,url=origin+"/app-agenda/";
  let browser;try{
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
-  const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
+  const ctx=await browser.newContext({viewport:{width:Number(process.env.AGENDA_TEST_WIDTH||393),height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
   let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
@@ -146,20 +146,69 @@ async function run(){
   assert.match(await page.locator("#mt").textContent(),/janeiro/i);
   await nav("Agenda").dblclick();
   await visible("#grid"); assert.match(await page.locator("#mt").textContent(),/dezembro/i);noErr();
-  await nav("Salário").click();await active("Gastos");await visible(".gcurrent-period");console.log("OK: login e agenda");
-  assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);
+  const checkCompactFinance=async name=>{
+   const header=page.locator("#app>header"),title=header.locator("#mt");
+   assert.equal(await title.isVisible(),false);
+   assert(await header.locator("#stat").isVisible());
+   assert(await header.getByRole("button",{name:"Sincronizar",exact:true}).isVisible());
+   assert(await header.getByRole("button",{name:"Ir para hoje",exact:true}).isVisible());
+   assert.equal(await page.getByRole("group",{name:"Finanças"}).getByRole("button",{name,exact:true}).getAttribute("aria-pressed"),"true");
+   assert((await header.boundingBox()).height<=45);
+  };
+  assert(await page.locator("#app>header #mt").isVisible());
+  assert((await page.locator("#app>header").boundingBox()).height<=60,"cabeçalho compacto da agenda");
+  await nav("Salário").click();await active("Gastos");await visible(".gcurrent-period");await checkCompactFinance("Gastos");console.log("OK: login e agenda");
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro 2026.*01\/12 – 31\/12.*Ciclo atual/i);
+  const shot=async name=>{
+   if(process.env.AGENDA_TEST_SCREENSHOTS){
+    const folder=process.env.AGENDA_TEST_SCREENSHOTS;
+    fs.mkdirSync(folder,{recursive:true});
+    await page.screenshot({path:path.join(folder,name+"-"+page.viewportSize().width+".png")});
+   }
+  };
+  await shot("gastos-seletor");
+  assert(await page.getByRole("button",{name:"Ciclo anterior",exact:true}).isEnabled());
+  await page.getByRole("button",{name:"Ciclo anterior",exact:true}).click();
+  assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro 2026.*01\/11 – 30\/11/i);
+  await page.getByRole("button",{name:"Próximo ciclo",exact:true}).click();
   await page.locator(".gcurrent-period").click();
+  await shot("gastos-lista");
+  assert.equal(await page.getByRole("dialog",{name:"Escolher ciclo de gastos"}).getByRole("button",{name:/Dezembro.*ciclo atual/i}).getAttribute("aria-pressed"),"true");
   await page.getByRole("button",{name:/Novembro/}).click();
   assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
   await page.reload();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro/i);
-  await tab("Salário").click();await active("Salário");await visible("#sal .chs");
-  await page.reload();await visible("#sal .chs");await active("Salário");
-  await tab("Resumo").click();await active("Resumo");await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
+  await tab("Salário").click();await active("Salário");await visible("#sal .gcurrent-period");
+  await checkCompactFinance("Salário");
+  const financePeriod=page.locator("#sal .gcurrent-period");
+  for(const selector of ["#sal .gperiod-prev","#sal .gcurrent-period","#sal .gperiod-next"])await page.waitForFunction(selector=>{
+   const el=document.querySelector(selector);if(!el)return false;
+   const r=el.getBoundingClientRect();return r.width>=43.9&&r.left>=0&&r.right<=document.documentElement.clientWidth+1&&el.scrollWidth<=el.clientWidth+1
+  },selector);
+  assert.match(await financePeriod.textContent(),/Dezembro 2026.*Competência/);
+  await shot("salario-seletor");
+  await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
+  assert.match(await financePeriod.textContent(),/Novembro 2026/);
+  await financePeriod.click();
+  const salaryDialog=page.getByRole("dialog",{name:"Escolher competência do salário"});
+  assert.equal(await salaryDialog.locator(".gcycle-card").count(),14);
+  await shot("salario-lista");
+  assert.equal(await salaryDialog.getByRole("button",{name:/Novembro/}).getAttribute("aria-pressed"),"true");
+  await page.keyboard.press("Escape");
+  assert.equal(await salaryDialog.count(),0);
+  assert(await financePeriod.evaluate(e=>e===document.activeElement));
+  await financePeriod.click();
+  await salaryDialog.getByRole("button",{name:/Janeiro 2027.*Prévia/}).click();
+  assert.match(await financePeriod.textContent(),/Janeiro 2027.*Prévia/);
+  await page.getByText(/fora do ano principal/).waitFor({state:"visible"});
+  await page.getByRole("button",{name:"Competência anterior",exact:true}).click();
+  assert.match(await financePeriod.textContent(),/Dezembro 2026/);
+  await page.reload();await visible("#sal .gcurrent-period");await active("Salário");
+  await tab("Resumo").click();await active("Resumo");await checkCompactFinance("Resumo");await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});
   await page.reload();await page.getByText("Por categoria",{exact:true}).waitFor({state:"visible"}).catch(async e=>{console.error(await page.locator("body").innerText(),calls.slice(-15),unexpected,errors);throw e});await active("Resumo");
   await nav("Salário").dblclick();await visible(".gcurrent-period");await active("Gastos");
   assert.match(await page.locator(".gcurrent-period").textContent(),/Dezembro/i);noErr();
-  console.log("OK: navegação financeira");await nav("Escala fixa").click();await visible("#fx .fxw");assert.equal(await page.locator("#fx .fxw").count(),4);
+  console.log("OK: navegação financeira");await nav("Escala fixa").click();await visible("#fx .fxw");assert(await page.locator("#app>header #mt").isVisible());assert((await page.locator("#app>header").boundingBox()).height<=60,"cabeçalho compacto da escala fixa");assert.equal(await page.locator("#fx .fxw").count(),4);
   await page.locator("#fx").getByRole("button",{name:"Editável",exact:true}).click();assert.equal(await page.locator("#fx .fxw").count(),4);noErr();
   console.log("OK: Escala Fixa");await nav("Bot do celular").click();await visible("#botp.on");
   await page.locator("#botp").getByRole("button",{name:"Aparelhos",exact:true}).click();
@@ -175,6 +224,29 @@ async function run(){
   await page.getByText("Consulta de teste concluída",{exact:true}).waitFor({state:"visible"});
   assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"somente botão explícito consulta fonte");
 
+  // Atalhos do bot: oito opções, duas linhas e alvo físico de pelo menos 44x44px.
+  const labels=["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Aparelhos","Saúde"];
+  async function measureBotGrid(expectedCount,expectedRows){
+    const m=await page.locator("#botp .bt").evaluate(g=>{
+      const gr=g.getBoundingClientRect();return {width:innerWidth,gridWidth:gr.width,height:gr.height,scrollWidth:g.scrollWidth,clientWidth:g.clientWidth,rows:[...g.querySelectorAll("button")].filter(e=>getComputedStyle(e).display!=="none").map(e=>{const r=e.getBoundingClientRect(),l=e.lastElementChild,i=e.firstElementChild,q=l.getBoundingClientRect();return {label:l.textContent,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,labelOverflow:l.scrollWidth>l.clientWidth+1||q.right>r.right+1||q.left<r.left-1,icon:i.querySelector("svg")!==null}})};
+    });
+    assert.equal(m.rows.length,expectedCount);assert.equal(new Set(m.rows.map(x=>x.y)).size,expectedRows);
+    assert(m.rows.every(r=>r.h>=44&&r.w>=44&&r.x>=0&&r.right<=m.width+.1&&!r.labelOverflow&&r.icon),JSON.stringify(m));
+    assert(m.scrollWidth<=m.clientWidth+1,JSON.stringify(m));assert(m.height<=104,"atalhos devem liberar espaço: "+JSON.stringify(m));return m;
+  }
+  for(const width of [360,400]){
+    await page.setViewportSize({width,height:800});
+    assert((await page.locator("#botp .bh").boundingBox()).height<=55,"cabeçalho compacto do bot");
+    const m=await measureBotGrid(8,2);assert.deepEqual(m.rows.map(r=>r.label),labels);
+    console.log(`OK grade Bot ${width}px: ${m.height}px, alvos ${m.rows[0].w}x${m.rows[0].h}px`);
+    if(process.env.BOT_LAYOUT_SCREENSHOTS)await page.screenshot({path:path.join(process.env.BOT_LAYOUT_SCREENSHOTS,`bot-${width}.png`)});
+    // Quando Hoje é oferecido pela fonte, não pode abrir uma terceira linha nem reduzir o alvo.
+    const today=page.locator('#botp .bt button[data-t="h"]');
+    await today.evaluate(e=>e.style.display="");
+    await measureBotGrid(9,2);
+    await today.evaluate(e=>e.style.display="none");
+  }
+  await page.setViewportSize({width:393,height:852});
   for(const item of ["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Saúde"]){
    await page.locator("#botp .bt").getByRole("button",{name:item,exact:true}).click();
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
@@ -203,6 +275,7 @@ async function run(){
   assert(!calls.slice(hcall).some(x=>x.origin===tunnel&&x.path!=="/app/saude"),"Abrir Saúde não dispara rotinas ou cópias");
   await nav("Ajustes").click();await visible("#ovd.on");noErr();
   await page.getByRole("heading",{name:"Ajustes"}).waitFor({state:"visible"});
+  assert.equal(await page.locator("#drawer").evaluate(el=>getComputedStyle(el).paddingTop),"12px");
   // Sem rede externa, a página real continua carregando dados já salvos.
   console.log("OK: bot e ajustes");await page.keyboard.press("Escape");
   await nav("Salário").click();await visible(".gcurrent-period");

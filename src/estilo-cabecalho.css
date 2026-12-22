@@ -1,1 +1,12 @@
 header{display:flex;align-items:center;gap:2px;padding:12px 10px 4px 16px}header .ttl{flex:1;min-width:0}header h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.5px;line-height:1.1;white-space:nowrap}header h1 small{font-size:15px;font-weight:500;color:var(--mut);margin-left:6px}#stat{font-size:11px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ib{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}.ib:active{background:var(--chip)}.ib svg{width:22px;height:22px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.tb{width:34px;height:34px;border:2px solid var(--fg);border-radius:9px;font-size:15px;font-weight:600;display:grid;place-items:center}.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}#vs{display:none!important}#wd{display:grid;grid-template-columns:16px repeat(7,1fr);gap:2px;padding:8px 6px 4px;font-size:14px;text-align:center;color:var(--fg)}#wd span:nth-child(2){color:var(--red)}#next,#prev{display:none}@media (min-width:500px){#next,#prev{display:grid}}
+/* The finance tabs already name the page; keep only the status and controls. */
+#app.pgsal>header{padding-top:4px;padding-bottom:0}
+#app.pgsal>header #mt{display:none}
+#app.pgsal>header #stat{margin-top:0}
+
+/* Keep the calendar month and fixed-schedule title, but reduce decorative space. */
+#app:not(.pgsal)>header{padding:5px 10px 2px 12px}
+#app:not(.pgsal)>header h1{font-size:clamp(22px,6.4vw,26px)}
+#app:not(.pgsal)>header h1 small{font-size:12px;margin-left:4px}
+#app:not(.pgsal)>header #stat{margin-top:1px}
+#app.pgfx>header h1{font-size:24px}

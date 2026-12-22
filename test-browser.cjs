@@ -47,7 +47,7 @@ async function run(){
  let browser;try{
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
-  let calls=[],unexpected=[],errors=[],offline=false;
+  let calls=[],unexpected=[],errors=[],offline=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
   await ctx.route("**/*",async route=>{
@@ -73,8 +73,19 @@ async function run(){
    }
    if(u.pathname==="/ping"&&method==="GET"&&[tunnel,"http://localhost:8765","http://127.0.0.1:8765"].includes(u.origin))
     return req.headers()["x-key"]===fakeKey?reply(route,{ok:true}):reply(route,{},401);
+   if(u.origin===tunnel&&u.pathname==="/app/textos-cache"){
+    assert.equal(req.headers()["x-key"],fakeKey);
+    if(method==="POST"){
+     const input=req.postDataJSON().itens;
+     for(const [k,r] of Object.entries(input))if(!central[k]||(central[k].origem==="aparelho"&&r.ts>central[k].ts))central[k]={...r,origem:"aparelho"};
+    }
+    return reply(route,{versao:1,itens:central});
+   }
    if(u.origin===tunnel&&method==="GET"){
     assert.equal(req.headers()["x-key"],fakeKey);
+    if(u.pathname==="/app/texto/vagas"&&u.searchParams.get("f")==="1"){
+      central.vagas={txt:"Consulta de teste concluída",ts:Math.floor(Date.parse("2026-12-22T12:00:00Z")/1000),origem:"bot"};return reply(route,{...central.vagas,rodando:false});
+    }
     if(u.pathname==="/app/aparelhos")return reply(route,{itens:[{id:"fixture",nome:"Aparelho de teste",tipo:"Android",via:"local",visto:1766404800,eu:true,bloqueado:false}]});
     if(u.pathname==="/app/saude")return reply(route,{processos:{bot:true,servidor:true,tunel:true},livre_mb:1000,agora:1766404800,inicio_servidor:1766404800,arquivos:{}});
     if(u.pathname==="/app/holerite-comparacao")return reply(route,{estado:"indisponivel"});
@@ -91,6 +102,7 @@ async function run(){
    localStorage.setItem("fx-workbook-v2",fixed);localStorage.setItem("fid",fixed);
    localStorage.setItem("bk",fakeKey);localStorage.setItem("bu",tunnel);
    localStorage.setItem("dv","a".repeat(32));
+   localStorage.setItem("bx_vagas",JSON.stringify({txt:"Cópia local fictícia de vagas",ts:Math.floor(Date.parse("2026-12-22T10:00:00Z")/1000)}));
   },{finance,fixed,fakeKey,tunnel});
   const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.message));
   page.on("console",m=>{if(m.type()==="error"&&/ReferenceError|TypeError|SyntaxError/.test(m.text()))errors.push(m.text())});
@@ -131,6 +143,17 @@ async function run(){
   console.log("OK: Escala Fixa");await nav("Bot do celular").click();await visible("#botp.on");
   await page.locator("#botp").getByRole("button",{name:"Aparelhos",exact:true}).click();
   await page.getByText(/Aparelho de teste/).waitFor({state:"visible"});
+  await page.locator("#botp .bt").getByRole("button",{name:"Vagas",exact:true}).click();
+  await page.getByText("Cópia local fictícia de vagas",{exact:true}).waitFor({state:"visible"});
+  assert.equal(central.vagas?.origem,"aparelho");
+  await page.locator("#botp .bt").getByRole("button",{name:"Fichas",exact:true}).click();
+  await page.getByText("Cópia central fictícia de fichas",{exact:true}).waitFor({state:"visible"});
+  assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,0,"abrir as telas não consulta fonte");
+  await page.locator("#botp .bt").getByRole("button",{name:"Vagas",exact:true}).click();
+  await page.getByRole("button",{name:"↻ Atualizar fonte",exact:true}).click();
+  await page.getByText("Consulta de teste concluída",{exact:true}).waitFor({state:"visible"});
+  assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"somente botão explícito consulta fonte");
+
   for(const item of ["Vagas","Fichas","Salário","Conferência","Novidades","Escala fixa","Saúde"]){
    await page.locator("#botp .bt").getByRole("button",{name:item,exact:true}).click();
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);

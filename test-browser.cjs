@@ -40,6 +40,9 @@ gridFinance[0][13]="Despesas efetivas fora da tabela principal";
 for(const [j,x] of ["Categoria","Descrição","Valor","Origem"].entries())gridFinance[1][13+j]=x;
 for(const [j,x] of ["Saúde","Pagamento fictício","40,00","Reserva"].entries())gridFinance[2][13+j]=x;
 gridFinance[39]=[];gridFinance[39][13]="TOTAL FORA DA TABELA";gridFinance[39][15]="40,00";gridFinance[40]=[];gridFinance[40][13]="TOTAL EFETIVO DO CICLO";gridFinance[40][15]="140,00";
+const pastFinance=structuredClone(gridFinance);
+pastFinance[2][13]="Carro";pastFinance[2][14]="Pagamento de teste anterior";pastFinance[2][15]="25,00";pastFinance[2][16]="Reserva · L11";pastFinance[39][15]="25,00";pastFinance[40][15]="125,00";
+
 summary[39]=["Gastos efetivos consolidados"];
 summary[40]=["Categoria",...Array.from({length:12},(_,i)=>"Ciclo "+(i+1)),"Sem mês informado","Total anual","Média dos meses","% do total"];
 function efetivo(r,name,period,undated,total){
@@ -86,7 +89,7 @@ async function run(){
      if(![finance,fixed].includes(id)){unexpected.push(dec);return reply(route,{},403)}
      if(!dec.includes("/values/"))return reply(route,{properties:{title:id===fixed?"Escala Fixa":baseTitle},sheets:(id===fixed?["Escala Fixa"]:["Salário","Resumo Gastos",past,current,"Gastos Padrão"]).map(title=>({properties:{title}}))});
      const tab=(/\/values\/'([^']+)'!/.exec(dec)||[])[1];
-     const values=tab==="Escala Fixa"?fixedGrid():tab==="Salário"?salary():tab==="Resumo Gastos"?summary:gridFinance;
+     const values=tab==="Escala Fixa"?fixedGrid():tab==="Salário"?salary():tab==="Resumo Gastos"?summary:tab===past?pastFinance:gridFinance;
      return reply(route,{range:tab,values});
    }
    if(u.pathname==="/ping"&&method==="GET"&&[tunnel,"http://localhost:8765","http://127.0.0.1:8765"].includes(u.origin))
@@ -186,6 +189,17 @@ async function run(){
 
   assert.match(await page.locator("#sal .g-effective").innerText(),/Gasto efetivo[\s\S]*140,00/);
   assert.match(await page.locator("#sal .g-budget").innerText(),/900,00/);
+  let card=page.getByRole("button",{name:/Fora da tabela:.*40,00.*Ver detalhes/i});
+  await card.click();
+  let extraModal=page.getByRole("dialog",{name:"Gastos extras e da reserva · detalhes"});
+  await extraModal.waitFor({state:"visible"});
+  assert.match(await extraModal.innerText(),/Dezembro 2026/);
+  assert.match(await extraModal.innerText(),/Total fora da tabela[\s\S]*40,00[\s\S]*Saúde[\s\S]*40,00[\s\S]*Pagamento fictício · Reserva/);
+  assert.match(await extraModal.innerText(),/já está incluído/);
+  await page.keyboard.press("Escape");assert.equal(await extraModal.count(),0);
+  assert(await card.evaluate(el=>el===document.activeElement));
+  await card.click();await extraModal.getByRole("button",{name:"Fechar detalhes"}).click();assert.equal(await extraModal.count(),0);
+
 
   const shot=async name=>{
    if(process.env.AGENDA_TEST_SCREENSHOTS){
@@ -198,6 +212,12 @@ async function run(){
   assert(await page.getByRole("button",{name:"Ciclo anterior",exact:true}).isEnabled());
   await page.getByRole("button",{name:"Ciclo anterior",exact:true}).click();
   assert.match(await page.locator(".gcurrent-period").textContent(),/Novembro 2026.*01\/11 – 30\/11/i);
+  await page.getByRole("button",{name:/Fora da tabela:.*25,00.*Ver detalhes/i}).click();
+  await extraModal.waitFor({state:"visible"});
+  assert.match(await extraModal.innerText(),/Novembro 2026[\s\S]*Carro[\s\S]*Pagamento de teste anterior · Reserva/);
+  assert(!(await extraModal.innerText()).includes("L11"));assert(!(await extraModal.innerText()).includes("Saúde"));
+  await extraModal.getByRole("button",{name:"Fechar detalhes"}).click();
+
   await page.getByRole("button",{name:"Próximo ciclo",exact:true}).click();
   await page.locator(".gcurrent-period").click();
   await shot("gastos-lista");

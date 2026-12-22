@@ -54,6 +54,43 @@ function GXRow(box,title,money,detail){
  rw.append(h("span","",title),h("b","",ue(money)));row.appendChild(rw);
  if(detail)row.appendChild(h("div","sm",detail));box.appendChild(row)
 }
+// Acesso direto ao detalhamento do ciclo, sem gravar nenhuma célula.
+function GXQuickCard(data,D,cur,tab){
+ var bt=h("button","gx-quick");bt.type="button";
+ bt.setAttribute("aria-haspopup","dialog");bt.setAttribute("aria-label","Fora da tabela: "+ue(data.total)+". Ver detalhes");
+ var title=h("span","gx-quick-title");title.append(h("small","","Fora da tabela"),h("span","gx-quick-chevron","›"));
+ bt.appendChild(title);bt.appendChild(h("b","",ue(data.total)));
+ bt.onclick=function(){GXQuickDialog(data,D,cur,tab,bt)};return bt
+}
+function GXOriginLabel(origin){
+ var s=String(origin||"").trim();
+ if(/já no gasto total antigo/i.test(s))return "Já consta no gasto do orçamento";
+ return s.replace(/\s*·\s*[A-Z]{1,2}\d+$/i,"").trim()
+}
+function GXQuickDialog(data,D,cur,tab,trigger){
+ var overlay=h("div","gmod gcycle-modal gx-detail-modal"),sheet=h("div","gcycle-sheet gx-detail-sheet");overlay.appendChild(sheet);
+ sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","Gastos extras e da reserva · detalhes");
+ var head=h("div","gcycle-head"),title=h("div"),close=h("button","gcycle-close","×");close.type="button";close.setAttribute("aria-label","Fechar detalhes");
+ var label=cur?GCycleLabel(cur)+(cur.e&&!cur.pad&&!cur.gen?" "+cur.e.slice(0,4):""):String(tab||"").replace(/^Gastos\s+/i,"");
+ title.appendChild(h("h3","","Gastos extras e da reserva"));
+ if(label)title.appendChild(h("p","gcycle-hint",label+(cur&&GCycleRange(cur)?" · "+GCycleRange(cur):"")));
+ head.appendChild(title);head.appendChild(close);sheet.appendChild(head);
+ var total=h("div","gx-detail-total");total.append(h("small","","Total fora da tabela"),h("b","",ue(data.total)));sheet.appendChild(total);
+ if(D.off||D.cc)sheet.appendChild(h("div","sm","Cópia salva neste aparelho."));
+ if(!data.rows.length)sheet.appendChild(h("p","sm","Nenhum pagamento fora da tabela neste ciclo."));
+ else{
+  var list=h("div","gx-detail-list");
+  data.rows.forEach(function(x){
+   var desc=x.d&&x.d.trim().toLocaleLowerCase("pt-BR")!==x.c.trim().toLocaleLowerCase("pt-BR")?x.d:"";
+   GXRow(list,x.c,x.v,[desc,GXOriginLabel(x.o)].filter(Boolean).join(" · "))
+  });sheet.appendChild(list)
+ }
+ sheet.appendChild(h("p","gx-detail-note","Este valor já está incluído no gasto efetivo do ciclo."));
+ function dismiss(){overlay.remove();if(trigger&&trigger.isConnected)trigger.focus({preventScroll:true})}
+ close.onclick=dismiss;overlay.onclick=function(ev){if(ev.target===overlay)dismiss()};
+ sheet.onkeydown=function(ev){if(ev.key==="Escape"){ev.preventDefault();dismiss()}else if(ev.key==="Tab"){ev.preventDefault();close.focus({preventScroll:true})}};
+ document.body.appendChild(overlay);close.focus({preventScroll:true})
+}
 // Identifica a reserva pelo cabeçalho e pelas referências da fórmula, sem confundir pagamentos.
 function GXReserveInfo(D){
  var header=null;

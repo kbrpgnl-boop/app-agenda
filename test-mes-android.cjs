@@ -1,9 +1,9 @@
 "use strict";
-const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),cp=require("node:child_process"),assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),assert=require("node:assert/strict");
 const original=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
 const base=process.env.CAL_BASE;
 const baseline=base?fs.readFileSync(base,"utf8"):null;
-const browser=process.env.CHROMIUM_EXECUTABLE||require("playwright").chromium.executablePath();
+const {chromium}=require("playwright");
 const dates=["2027-01","2027-02"];
 const events=[];
 function item(day,text,desc="",hours="",end=""){
@@ -54,43 +54,19 @@ async function output(html,month,width,height,theme,expect){
  const f=path.join(d,"index.html");
  try{
   fs.writeFileSync(f,html.replace("<head>","<head>"+init).replace('id="snap">[]','id="snap">'+JSON.stringify(events)).replace("</body>",test+"</body>"));
-  const child=cp.spawn(browser,["--headless","--disable-gpu","--disable-dev-shm-usage","--no-sandbox","--disable-background-networking",
-   "--host-resolver-rules=MAP * ~NOTFOUND","--disable-features=Translate","--remote-debugging-pipe",
-   "--user-data-dir="+path.join(d,"profile"),"about:blank"],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
-  let data="",id=0,pending=new Map();
-  child.stdio[4].on("data",b=>{
-   data+=b;let i;while((i=data.indexOf("\0"))>=0){
-    const m=JSON.parse(data.slice(0,i));data=data.slice(i+1);
-    if(pending.has(m.id)){const [ok,bad]=pending.get(m.id);pending.delete(m.id);(m.error?bad:ok)(m.error||m.result)}
-   }
-  });
-  function call(method,params={},sessionId){
-   const msg={id:++id,method,params,sessionId};
-   return new Promise((ok,bad)=>{
-    const t=setTimeout(()=>{pending.delete(msg.id);bad(Error(method+" timeout"))},5000);
-    pending.set(msg.id,[x=>{clearTimeout(t);ok(x)},x=>{clearTimeout(t);bad(Error(JSON.stringify(x)))}]);
-    child.stdio[3].write(JSON.stringify(msg)+"\0")
-   })
-  }
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:["--host-resolver-rules=MAP * ~NOTFOUND"]});
   let actual;
   try{
-   const {targetId}=await call("Target.createTarget",{url:"about:blank"}),{sessionId}=await call("Target.attachToTarget",{targetId,flatten:true});
-   const cmd=(m,p)=>call(m,p,sessionId);
-   await cmd("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true,screenWidth:width,screenHeight:height});
-   await cmd("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:theme}]});
-   await cmd("Emulation.setTouchEmulationEnabled",{enabled:true});
-   await cmd("Page.navigate",{url:"file://"+f});
-   for(let attempts=0;attempts<36;attempts++){
-    await new Promise(r=>setTimeout(r,125));
-    const v=await cmd("Runtime.evaluate",{expression:"document.documentElement.dataset.result",returnByValue:true});
-    if(v.result?.value){actual=JSON.parse(v.result.value);break}
-   }
-   assert(actual,"Chromium did not render fixture");
+   const ctx=await browser.newContext({viewport:{width,height},screen:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true,colorScheme:theme});
+   await ctx.route(/^https?:\/\//,route=>route.abort());
+   const page=await ctx.newPage();await page.goto("file://"+f);
+   await page.waitForFunction(()=>document.documentElement.dataset.result,{},{timeout:10000});
+   actual=JSON.parse(await page.locator("html").getAttribute("data-result"));
    if(process.env.CAL_SCREENSHOT&&expect&&month===dates[0]&&theme==="light"){
-    const png=await cmd("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
-    fs.writeFileSync(process.env.CAL_SCREENSHOT,Buffer.from(png.data,"base64"));
+    await page.screenshot({path:process.env.CAL_SCREENSHOT});
    }
-  }finally{child.kill("SIGKILL")}
+   await ctx.close();
+  }finally{await browser.close()}
   assert(!actual.error,JSON.stringify({month,width,height,theme,actual}));
   return actual
  }finally{fs.rmSync(d,{force:true,recursive:true})}

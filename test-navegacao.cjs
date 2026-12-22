@@ -24,7 +24,7 @@ function create(){
   b:{page:"ag",view:"w",fxv:"sin",y:2026,m:1,sel:null},GS:{sid:currentYearSheet,mt:present,tab:null},
   GID:()=>currentYearSheet, Q(){}, P(){render++;if(win.__sn)win.__sn()},Re(){render++;if(win.__sn)win.__sn()}
  });
- vm.runInContext(part("// Preferências de navegação locais;",'a.appendChild(h("div","sm","Versão do ap'),ctx);
+ vm.runInContext(part("// Preferências de navegação locais;",'function GKey('),ctx);
  vm.runInContext(part('function se(e){','function FXV(){'),ctx);
  vm.runInContext(part('(function(){var vt0=',',window.__aj=function'),ctx);
  vm.runInContext('NavRestore();window.__sn=NavStore;NavPickCycle();',ctx);

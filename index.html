@@ -1370,7 +1370,7 @@ function GXRow(box,title,money,detail){
 function GXQuickCard(data,D,cur,tab){
  var bt=h("button","gx-quick");bt.type="button";
  bt.setAttribute("aria-haspopup","dialog");bt.setAttribute("aria-label","Fora da tabela: "+ue(data.total)+". Ver detalhes");
- var title=h("span","gx-quick-title");title.appendChild(h("small","","Fora da tabela"),h("span","gx-quick-chevron","›"));
+ var title=h("span","gx-quick-title");title.append(h("small","","Fora da tabela"),h("span","gx-quick-chevron","›"));
  bt.appendChild(title);bt.appendChild(h("b","",ue(data.total)));
  bt.onclick=function(){GXQuickDialog(data,D,cur,tab,bt)};return bt
 }
@@ -1387,7 +1387,7 @@ function GXQuickDialog(data,D,cur,tab,trigger){
  title.appendChild(h("h3","","Gastos extras e da reserva"));
  if(label)title.appendChild(h("p","gcycle-hint",label+(cur&&GCycleRange(cur)?" · "+GCycleRange(cur):"")));
  head.appendChild(title);head.appendChild(close);sheet.appendChild(head);
- var total=h("div","gx-detail-total");total.appendChild(h("small","","Total fora da tabela"),h("b","",ue(data.total)));sheet.appendChild(total);
+ var total=h("div","gx-detail-total");total.append(h("small","","Total fora da tabela"),h("b","",ue(data.total)));sheet.appendChild(total);
  if(D.off||D.cc)sheet.appendChild(h("div","sm","Cópia salva neste aparelho."));
  if(!data.rows.length)sheet.appendChild(h("p","sm","Nenhum pagamento fora da tabela neste ciclo."));
  else{

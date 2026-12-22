@@ -89,7 +89,25 @@ return x.status===204?null:await x.json()}finally{if(tm)clearTimeout(tm)}}
 var CB='https://www.googleapis.com/calendar/v3/calendars/';
 function cu(id,extra){return CB+encodeURIComponent(id||'primary')+'/events'+(extra||'')}
 function qs(o){var p=new URLSearchParams();Object.keys(o).forEach(function(k){if(o[k]!==undefined&&o[k]!==null)p.set(k,o[k])});return p.toString()}
-async function gfs(u,o){return gf(u,o)}
+// Short-lived coalescing only: no cached responses, tokens or data written to disk.
+var readFlights=new Map(), calendarRevision=0, sheetsRevision=0;
+function sourceScope(){
+ var p=proxyScope();
+ return [googleMode(),p.key,p.base,tk,localStorage.getItem("gt"),tx];
+}
+function sharedRead(kind,revision,key,request){
+ var scope=sourceScope(), scoped=JSON.stringify([kind,revision,scope,key]);
+ var prior=readFlights.get(scoped);
+ if(prior)return prior;
+ var promise=Promise.resolve().then(request).finally(function(){
+  if(readFlights.get(scoped)===promise)readFlights.delete(scoped)
+ });
+ readFlights.set(scoped,promise);return promise;
+}
+async function gfs(u,o){
+ if(o&&((o.method||"GET")!=="GET"||o.signal))return gf(u,o);
+ return sharedRead("sheets",sheetsRevision,u,function(){return gf(u,o)});
+}
 async function api(srv,tool,a){a=a||{};
 if(tool==='list_events'){var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:250,showDeleted:false};if(a.pageToken)o.pageToken=a.pageToken;
 var r=await gf(cu(a.calendarId)+'?'+qs(o));return{events:r.items||[],nextPageToken:r.nextPageToken||null}}
@@ -101,12 +119,27 @@ else{res.start={dateTime:a.startTime+'-03:00',timeZone:'America/Sao_Paulo'};res.
 if(a.overrideReminders)res.reminders={useDefault:false,overrides:a.overrideReminders};
 if(upd){var p=await gf(cu('primary','/'+encodeURIComponent(a.eventId)),{method:'PATCH',body:JSON.stringify(res)});return{id:p.id}}
 var e=await gf(cu('primary'),{method:'POST',body:JSON.stringify(res)});return{id:e.id}}
-if(tool==='bulk'){var out={};
-var cs=[['m','primary'],['f','pt-br.brazilian#holiday@group.v.calendar.google.com']];
-await Promise.all(cs.map(async function(c){var items=[],tok=null,n=0;
-do{var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:2500,showDeleted:false,fields:'nextPageToken,items(id,status,summary,description,location,colorId,htmlLink,start,end)'};if(tok)o.pageToken=tok;
-var r=await gf(cu(c[1])+'?'+qs(o));items=items.concat(r.items||[]);tok=r.nextPageToken;n++}while(tok&&n<10);out[c[0]]=items}));
-return out}
+if(tool==='bulk')return sharedRead("calendar",calendarRevision,[a.startTime,a.endTime],async function(){
+ var out={};
+ var cs=[['m','primary'],['f','pt-br.brazilian#holiday@group.v.calendar.google.com']];
+ await Promise.all(cs.map(async function(c){
+  var items=[],tok=null,n=0,seen=new Set();
+  do{
+   var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:2500,showDeleted:false,fields:'nextPageToken,items(id,status,summary,description,location,colorId,htmlLink,start,end)'};
+   if(tok)o.pageToken=tok;
+   var r=await gf(cu(c[1])+'?'+qs(o));
+   if(!r||typeof r!=="object"||Array.isArray(r)||
+      ("items" in r&&!Array.isArray(r.items))||
+      ("nextPageToken" in r&&(typeof r.nextPageToken!=="string"||!r.nextPageToken)))
+    throw new Error("Resposta incompleta do Google Agenda.");
+   items=items.concat(r.items||[]);tok=r.nextPageToken;n++;
+   if(tok&&(n>=10||seen.has(tok)))throw new Error("A lista do Google Agenda não terminou; mantive a cópia salva.");
+   if(tok)seen.add(tok);
+  }while(tok);
+  out[c[0]]=items;
+ }));
+ return out;
+});
 if(tool==='delete_event'){await gf(cu('primary','/'+encodeURIComponent(a.eventId)),{method:'DELETE'});return{ok:true}}
 if(tool==='get_values'){var m=/^'([^'!]+)'!A1:([A-Z])(\d+)$/.exec(a.range);if(!m)throw new Error('intervalo inválido');
 var sid=a.spreadsheetId||(localStorage.getItem('fid')||localStorage.getItem('gid')||localStorage.getItem('sid'));if(!sid)throw new Error('planilha não configurada');
@@ -129,6 +162,15 @@ async function sheetsBatch(id,data){
   return {ok:true};
  }finally{clearTimeout(timer)}
 }
-window.claude={use:function(){return Promise.resolve({callTool:function(e,o,n){return api(e,o,n||{}).then(function(r){return{payload:r}},function(e){return Promise.reject({code:'tool_error',message:String(e&&e.message||e)})})}})}};
+function checkedCall(srv,tool,a){
+ var calendarWrite=/^(create|update|delete)_event$/.test(tool), sheetWrite=/^(batch_update|update_values)$/.test(tool);
+ if(calendarWrite)calendarRevision++;
+ if(sheetWrite)sheetsRevision++;
+ return api(srv,tool,a).finally(function(){
+  if(calendarWrite)calendarRevision++;
+  if(sheetWrite)sheetsRevision++;
+ });
+}
+window.claude={use:function(){return Promise.resolve({callTool:function(e,o,n){return checkedCall(e,o,n||{}).then(function(r){return{payload:r}},function(e){return Promise.reject({code:'tool_error',message:String(e&&e.message||e)})})}})}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })()

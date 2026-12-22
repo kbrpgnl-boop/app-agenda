@@ -236,10 +236,14 @@ window.addEventListener("online",function(){
 });
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
 var GReads=Object.create(null), GRetryAt=Object.create(null);
-function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T40":"A1:L70"}
+function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
  var key=GKey2(id,"read:"+tab+":"+rng);
- if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).then(function(o){
+ if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).catch(function(err){
+  var legacy=rng==="A1:T100"?"A1:T40":rng==="A1:Q70"?"A1:L70":null;
+  if(!legacy||!/exceeds grid limits|grid limits|limites da grade/i.test(String(err&&err.message||"")))throw err;
+  return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
+ }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
   return o;
  }).finally(function(){delete GReads[key]});

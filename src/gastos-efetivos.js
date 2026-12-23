@@ -130,7 +130,7 @@ function GXAddPayment(box,D,tab){
   GMod("Pagamento fora da tabela",["Categoria (ex.: FIES)","Descrição","Valor","Origem (ex.: Reserva ou Conta)"],async function(v){
    var fresh=GS.d[tab];
    if(!fresh||fresh!==D||GID()!==D.sid||!navigator.onLine)throw Error("Sincronize e abra o ciclo novamente.");
-   if([0,1,3].some(function(i){return !v[i]||v[i].length>140||/^[=+@'\-]/.test(v[i])}))throw Error("Preencha categoria, descrição e origem com texto simples.");
+   if([0,1,3].some(function(i){return !GTextSafe(v[i])}))throw Error("Preencha categoria, descrição e origem com texto simples.");
    var amount=Gnum(v[2]);
    if(!amount||!/^\d{1,9}(?:,\d{1,2})?$/.test(amount)||!(Ue(amount)>0))throw Error("Informe um valor positivo (ex.: 200,50).");
    var row=-1;

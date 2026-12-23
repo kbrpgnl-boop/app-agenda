@@ -13,7 +13,7 @@ for(let i=1;i<=4;i++)grid.push(row("Sem "+i,"MT","BP"),row("","N",""));
 grid[79]=Array(10).fill("").concat("ESCALA_FIXA_PESSOAL_V1");
 const raw={f:grid,r:grid};
 const ctx=vm.createContext({localStorage:{getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v)},navigator:{onLine:true},
- qe:s=>s?String(s).toUpperCase():"",GID:()=>old,GLs:()=>[{id:old}],Fc:null,
+ qe:s=>s?String(s).toUpperCase():"",GID:()=>old,GRecords:()=>[],GLs:()=>[{id:old}],Fc:null,
  GC:async(t,o)=>{reads.push([t,o.spreadsheetId]);return t==="list_sheets"?{title:"Escala Fixa Pessoal",titles:["Escala Fixa"]}:raw},
  FXEdited:()=>false,clearTimeout(){},Be(){sync++},P(){render++},FXApplyParsed(p){parsed=p}});
 vm.runInContext(part("function FXCopy(","function wf("),ctx);

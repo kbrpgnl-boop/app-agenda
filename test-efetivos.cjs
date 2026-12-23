@@ -12,6 +12,7 @@ const g=vm.createContext({h:(...v)=>new El(...v),Gf:(d,r,c)=>String(d.f[r]?.[c]?
  Ue:x=>Number(String(x).replace(/^R\$\s*/,"").replace(/\.(?=\d{3})/g,"").replace(",",".")),
  Gnum:s=>s,GID:()=>"fake-workbook",ue:x=>"R$ "+x,GStripR:()=>new El("scroll"),GMod:(_t,_l,save)=>{mod=save},
  navigator:{onLine:true},GS:{d:{}},GSave:async data=>{writes.push(Array.from(data));return true},wm:x=>notice.push(x)});
+const gs=fs.readFileSync(__dirname+"/src/planilhas-selecao.js","utf8");vm.runInContext(gs.slice(gs.indexOf("function GTextSafe("),gs.indexOf("function Gnum(")),g);
 vm.runInContext(s,g);
 function sheet(){return {f:Array.from({length:100},()=>[]),r:Array.from({length:100},()=>[]),sid:"fake-workbook"}}
 D=sheet();g.GS.d.fake=D;

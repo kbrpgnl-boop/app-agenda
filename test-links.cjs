@@ -22,7 +22,7 @@ async function abrir(hash="",ls=CFG,o={}){
   if(!s.online)return route.abort("internetdisconnected");
   if(u.host==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:"window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}}"});
   if(s.hook){const x=await s.hook(u,q);if(x)return route.fulfill({status:x.status||200,contentType:"application/json",headers:{...h,...(x.headers||{})},body:JSON.stringify(x.body)}).catch(()=>{})}
-  return route.fulfill({contentType:"application/json",headers:h,body:JSON.stringify(u.pathname==="/ping"?{ok:true}:{items:u.pathname.includes("/primary/")?EVENTOS:[]})});
+  return route.fulfill({contentType:"application/json",headers:h,body:JSON.stringify(q.method()==="POST"&&u.pathname.includes("/calendar/")?{id:q.postDataJSON()?.id||"fixture"}:u.pathname==="/ping"?{ok:true}:{items:u.pathname.includes("/primary/")?EVENTOS:[]})});
  });
  await ctx.addInitScript(x=>{if(location.protocol==="http:"&&!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)localStorage.setItem(k,x[k])}},ls);
  if(o.init)await ctx.addInitScript(o.init);
@@ -284,6 +284,24 @@ caso("HTTP 302/307/308: nenhum endpoint autenticado segue redirecionamento",asyn
    assert.deepEqual(requests,[],"Chromium tentou solicitar destino do redirect");
   }finally{await t.fim()}
  }
+});
+caso("GIS é iniciada somente depois de remover o fragmento de configuração",async()=>{
+ const init="("+function(){const a=HTMLHeadElement.prototype.appendChild;window.__gisHashes=[];HTMLHeadElement.prototype.appendChild=function(n){if(n.tagName==="SCRIPT"&&n.src.includes("accounts.google.com/gsi"))window.__gisHashes.push(location.hash);return a.call(this,n)}}+")()";
+ const t=await abrir(link(K2,NOVO),CFG,{init});await t.dlg.waitFor();
+ assert.deepEqual(await t.page.evaluate(()=>window.__gisHashes),[""]);
+ assert.equal((await t.ls()).bk,K1);await t.botao("Cancelar").click();await t.fim()
+});
+caso("saída local pede confirmação, preserva fila pendente e remove só dados do app",async()=>{
+ const t=await abrir("",CFG);await t.usou(BOT);
+ await t.page.evaluate(()=>{localStorage.setItem("outro-app-fixture","preservar");localStorage.setItem("agenda-sheet-v2-planilha-fixture:q:1","{}")});
+ await t.page.locator('#nav [data-p="aj"]').click();
+ await t.page.getByRole("button",{name:"Sair e apagar dados deste aparelho"}).click();
+ assert.equal((await t.ls()).bk,K1);
+ assert.equal(await t.page.evaluate(()=>localStorage.getItem("agenda-sheet-v2-planilha-fixture:q:1")),"{}");
+ await t.page.evaluate(()=>localStorage.removeItem("agenda-sheet-v2-planilha-fixture:q:1"));
+ await t.page.getByRole("button",{name:"Sair e apagar dados deste aparelho"}).click();
+ await t.page.waitForFunction(()=>!localStorage.getItem("bk")&&!localStorage.getItem("gid"));
+ assert.equal(await t.page.evaluate(()=>localStorage.getItem("outro-app-fixture")),"preservar");await t.fim()
 });
 (async()=>{
  const html=fs.readFileSync(path.join(__dirname,"index.html"));

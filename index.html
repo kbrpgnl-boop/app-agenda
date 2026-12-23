@@ -361,7 +361,7 @@ async function proxyReady(){
  if(pxFlight&&sameProxy(pxFlight.scope,scope))return pxFlight.promise;
  var ac=new AbortController(),timer=setTimeout(function(){ac.abort()},4000),flight={scope:scope};
  flight.promise=(async function(){
-  var ok=false;try{var x=await fetch(scope.base+"/ping",{method:"GET",headers:pxHeaders(scope),signal:ac.signal,cache:"no-store"});ok=x.ok&&(await x.json()).ok===true}catch(e){}
+  var ok=false;try{var x=await fetch(scope.base+"/ping",{method:"GET",headers:pxHeaders(scope),signal:ac.signal,cache:"no-store",redirect:"error"});ok=x.ok&&(await x.json()).ok===true}catch(e){}
   finally{clearTimeout(timer)}
   if(pxFlight===flight){pxFlight=null;if(sameProxy(proxyScope(),scope)&&googleMode()==="auto")rememberProxy(scope,ok)}
   return ok&&sameProxy(proxyScope(),scope)&&googleMode()==="auto"?scope:null;
@@ -386,7 +386,7 @@ async function gf(u,o){
   var ac=null,tm=null,x=null;
   if(!o.signal){ac=new AbortController();tm=setTimeout(ac.abort.bind(ac),read?8000:20000)}
   try{
-   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store"});
+   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store",redirect:"error"});
    if(x.ok){
     var result=x.status===204?null:await x.json();
     if(read&&!sameProxy(scope,proxyScope()))continue;   // resposta do servidor anterior
@@ -410,7 +410,7 @@ async function gf(u,o){
 }
 // O Google direto nunca usa o túnel. Não reenviar uma escrita de resultado incerto.
 
-async function gfd(u,o,r){o=Object.assign({},o||{});window.__via='google';await need();o.headers=Object.assign({},o.headers||{}, {'Authorization':'Bearer '+tk,'Content-Type':'application/json'});
+async function gfd(u,o,r){o=Object.assign({},o||{});window.__via='google';await need();o.redirect='error';o.headers=Object.assign({},o.headers||{}, {'Authorization':'Bearer '+tk,'Content-Type':'application/json'});
 var ac,tm;if(!o.signal){ac=new AbortController();o.signal=ac.signal;tm=setTimeout(function(){ac.abort()},20000)}
 try{var x=await fetch(u,o);if(x.status===401&&!r){tk=null;tx=0;if(ac)delete o.signal;return gfd(u,o,1)}
 if(!x.ok){if(o.method==='DELETE'&&(x.status===404||x.status===410))return null;var t='';try{t=(await x.json()).error.message}catch(e){}throw new Error(t||('HTTP '+x.status))}
@@ -778,7 +778,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.23-40";
+var APPV="2026.12.23-41";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2017,7 +2017,7 @@ function bhh(ts){var d=new Date(ts),n=new Date(),t=("0"+d.getHours()).slice(-2)+
 function bst(){if(!BST||!BST.isConnected)return;var i=BI[BSP[tab]];BST.textContent=i?(i.c?"Salvo às ":"Atualizado às ")+bhh(i.ts)+(i.c?" · toque em ↻ para atualizar":""):"Sem cópia salva · toque em ↻"}
 function bcg(p){try{return JSON.parse(localStorage.getItem("bc_"+p)||"null")}catch(e){return null}}
 function bcx(){try{Object.keys(localStorage).filter(function(k){return 0===k.indexOf("bc_")}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
-async function api(p,o){var c=botCred();if(!c.key)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:window.__bot_cred.cabecalhos(c)})}catch(e){if(mt==="GET"&&!botVale(c))throw botMudou(true);if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}
+async function api(p,o){var c=botCred();if(!c.key)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:window.__bot_cred.cabecalhos(c),redirect:"error"})}catch(e){if(mt==="GET"&&!botVale(c))throw botMudou(true);if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}
  // Resposta do servidor ou da identidade anterior: não mostra nem repovoa as cópias. Um envio já feito mantém o resultado.
  var vale=botVale(c);if(mt==="GET"&&!vale)throw botMudou(true);
  if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt){if(vale&&p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
@@ -2420,10 +2420,10 @@ function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar con
  function add(x){L.push(x);out.textContent=L.join("\n")}
  var tem=window.__bot_cred.atual();add("chave guardada: "+(tem&&tem.key?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
  for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}
- try{await fetch(API+"/ping",{mode:"no-cors"});add("1) acesso simples ao servidor: OK")}catch(e){add("1) acesso simples: FALHOU ("+e.name+": "+e.message+")")}
- try{var c=botCred(),r=await fetch(API+"/ping",{headers:c.key?{"X-Key":c.key,"X-Dev":c.dev}:{"X-Key":"x"}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
- try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
- try{await fetch("http://localhost:8765/ping",{mode:"no-cors"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
+ try{await fetch(API+"/ping",{mode:"no-cors",redirect:"error"});add("1) acesso simples ao servidor: OK")}catch(e){add("1) acesso simples: FALHOU ("+e.name+": "+e.message+")")}
+ try{var c=botCred(),r=await fetch(API+"/ping",{headers:c.key?{"X-Key":c.key,"X-Dev":c.dev}:{"X-Key":"x"},redirect:"error"});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
+ try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback",redirect:"error"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
+ try{await fetch("http://localhost:8765/ping",{mode:"no-cors",redirect:"error"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
  add("fim do teste")}finally{b.disabled=false}}}
 async function rA(bd){
  bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));

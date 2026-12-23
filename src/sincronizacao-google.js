@@ -46,7 +46,7 @@ async function proxyReady(){
  if(pxFlight&&sameProxy(pxFlight.scope,scope))return pxFlight.promise;
  var ac=new AbortController(),timer=setTimeout(function(){ac.abort()},4000),flight={scope:scope};
  flight.promise=(async function(){
-  var ok=false;try{var x=await fetch(scope.base+"/ping",{method:"GET",headers:pxHeaders(scope),signal:ac.signal,cache:"no-store"});ok=x.ok&&(await x.json()).ok===true}catch(e){}
+  var ok=false;try{var x=await fetch(scope.base+"/ping",{method:"GET",headers:pxHeaders(scope),signal:ac.signal,cache:"no-store",redirect:"error"});ok=x.ok&&(await x.json()).ok===true}catch(e){}
   finally{clearTimeout(timer)}
   if(pxFlight===flight){pxFlight=null;if(sameProxy(proxyScope(),scope)&&googleMode()==="auto")rememberProxy(scope,ok)}
   return ok&&sameProxy(proxyScope(),scope)&&googleMode()==="auto"?scope:null;
@@ -71,7 +71,7 @@ async function gf(u,o){
   var ac=null,tm=null,x=null;
   if(!o.signal){ac=new AbortController();tm=setTimeout(ac.abort.bind(ac),read?8000:20000)}
   try{
-   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store"});
+   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store",redirect:"error"});
    if(x.ok){
     var result=x.status===204?null:await x.json();
     if(read&&!sameProxy(scope,proxyScope()))continue;   // resposta do servidor anterior
@@ -95,7 +95,7 @@ async function gf(u,o){
 }
 // O Google direto nunca usa o túnel. Não reenviar uma escrita de resultado incerto.
 
-async function gfd(u,o,r){o=Object.assign({},o||{});window.__via='google';await need();o.headers=Object.assign({},o.headers||{}, {'Authorization':'Bearer '+tk,'Content-Type':'application/json'});
+async function gfd(u,o,r){o=Object.assign({},o||{});window.__via='google';await need();o.redirect='error';o.headers=Object.assign({},o.headers||{}, {'Authorization':'Bearer '+tk,'Content-Type':'application/json'});
 var ac,tm;if(!o.signal){ac=new AbortController();o.signal=ac.signal;tm=setTimeout(function(){ac.abort()},20000)}
 try{var x=await fetch(u,o);if(x.status===401&&!r){tk=null;tx=0;if(ac)delete o.signal;return gfd(u,o,1)}
 if(!x.ok){if(o.method==='DELETE'&&(x.status===404||x.status===410))return null;var t='';try{t=(await x.json()).error.message}catch(e){}throw new Error(t||('HTTP '+x.status))}

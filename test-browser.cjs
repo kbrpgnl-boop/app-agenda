@@ -72,6 +72,7 @@ async function run(){
   browser=await chromium.launch({headless:true});
   const ctx=await browser.newContext({viewport:{width:Number(process.env.AGENDA_TEST_WIDTH||393),height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
   let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,calendarMode="normal",financeReadFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
+  central.fixas={txt:require("./test-vagas-fixas-fixture.cjs").fixture,ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
   await ctx.route("**/*",async route=>{
@@ -352,6 +353,24 @@ async function run(){
   await page.getByRole("button",{name:"↻ Atualizar fonte",exact:true}).click();
   await page.getByText("Consulta de teste concluída",{exact:true}).waitFor({state:"visible"});
   assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"somente botão explícito consulta fonte");
+  // Entrada real Bot > Vagas > Fixas, com texto do contrato atual.
+  await page.locator("#botp .bs").getByRole("button",{name:"Fixas",exact:true}).click();
+  await page.getByText("28 vagas em 11 grupos",{exact:true}).waitFor({state:"visible"});
+  await page.getByText("38 vagas em 10 grupos",{exact:true}).waitFor({state:"visible"});
+  const fixedOffers=page.locator("#botp .fixed-offer");
+  assert.equal(await fixedOffers.count(),21);
+  assert.match(await fixedOffers.nth(0).innerText(),/14 vagas/);
+  assert.match(await fixedOffers.nth(0).innerText(),/25\/12/);
+  assert.match(await fixedOffers.nth(11).innerText(),/8 vagas/);
+  assert.match(await fixedOffers.nth(11).innerText(),/Fixo atual: Hospital Gama/);
+  await fixedOffers.nth(11).click();
+  await page.getByText("TROCA DE FIXO",{exact:true}).waitFor({state:"visible"});
+  assert.match(await page.locator("#botp .mw").innerText(),/Fixo atual: Hospital Gama/);
+  await page.locator("#botp .mw button").first().click();
+  assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,1,"abrir Fixas usa a consulta salva, sem disparar fonte");
+  await page.locator("#botp .bs").getByRole("button",{name:"Escalas",exact:true}).click();
+  noErr();
+
 
   // Atalhos do bot: oito opções, duas linhas e alvo físico de pelo menos 44x44px.
   const labels=["Vagas","Fichas","Holerites","Conferência","Avisos","Escala fixa","Aparelhos","Status"];

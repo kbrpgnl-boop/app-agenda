@@ -803,7 +803,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.23-42";
+var APPV="2026.12.23-43";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2611,31 +2611,105 @@ function vgDecor(cd){var X=window.__ymd;if(!X)return;if(cd.textContent.indexOf("
   if(!iso){cd.appendChild(pre(l||" ",l?"":"height:8px"));return}
   var r=pre(l);r.className="vgl";if(m){try{var F2=window.__fx();r.appendChild(el("span","sw","  S"+(F2.z(iso)+1)))}catch(e){}}r.onclick=function(){semana(iso,desc)};(mapa[iso]=mapa[iso]||[]).push(desc);cd.appendChild(r)});miniCal(calBox,mapa);if(!Object.keys(mapa).length)tg.remove()}
 var DOW={dom:0,seg:1,ter:2,qua:3,qui:4,sex:5,"sáb":6,sab:6};
-function fxDecor(cd){var raw=cd.textContent,linhas=raw.split("\n"),F=window.__fx&&window.__fx(),X=window.__ymd;cd.textContent="";
- var dica=el("div","bm","Vagas fixas por dia da semana, da mais próxima para a mais distante. S1–S4 = semanas do ciclo. Toque para ver a escala fixa.");dica.style.margin="0 0 8px";cd.appendChild(dica);
- var NOME=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],ents=[],ctx="";
- linhas.forEach(function(l){
-  var m=/(Dom|Seg|Ter|Qua|Qui|Sex|S[aá]b)\w*\s+(MT|M|T|N|diurno|manh[ãa]|tarde|noturno)\b[^\n]*?Sem\s+([\d,\s]+)/i.exec(l);
-  if(m){var loc=ctx;var pm=/^\W*([^·•]+?)\s*·\s*(?:Dom|Seg|Ter|Qua|Qui|Sex|S[aá]b)/i.exec(l);if(pm)loc=pm[1].replace(/^[^A-Za-zÀ-ú0-9]+/,"").trim();else{var p2=/(?:MT|M|T|N)\s+\d+[–-]\d+\s*·\s*([^·]+?)\s*·/.exec(l);if(p2)loc=p2[1].trim()}
-   var pz=/prazo\s+([\d\/]+)/i.exec(l);
-   ents.push({dw:DOW[m[1].toLowerCase()],c:m[2].toUpperCase().replace("DIURNO","MT").replace(/MANH[ÃA]/,"M").replace("TARDE","T").replace("NOTURNO","N"),sems:m[3].split(/[\s,]+/).filter(Boolean).map(Number),loc:loc,prazo:pz?pz[1]:""});return}
-  if(l&&!/^\s/.test(l)&&l.charAt(0)!=="•"&&!/^[\(📌]/.test(l)&&l.length<60)ctx=l.replace(/^[^A-Za-zÀ-ú0-9]+/,"").replace(/[:\s]+$/,"")});
- function prox(e){if(!F||!X)return null;for(var k=0;k<60;k++){var iso=X.add(F.v,k);if(new Date(iso+"T12:00:00").getDay()===e.dw&&e.sems.indexOf(F.z(iso)+1)>=0)return{iso:iso,k:k,s:F.z(iso)+1}}return null}
- if(ents.length){var gr={};ents.forEach(function(e){e.p=prox(e);e.k=e.p?e.p.k:999;(gr[e.dw]=gr[e.dw]||[]).push(e)});
-  Object.keys(gr).sort(function(a,b){return Math.min.apply(0,gr[a].map(function(e){return e.k}))-Math.min.apply(0,gr[b].map(function(e){return e.k}))}).forEach(function(dw){
-   cd.appendChild(el("div","fxd",NOME[dw]));
-   gr[dw].sort(function(a,b){return a.k-b.k}).forEach(function(e){
-    var r=el("div","fxr"),pl=el("div","fxs");e.sems.forEach(function(n){pl.appendChild(el("span","fxp","S"+n))});r.appendChild(pl);
-    var mid=el("div","fxt");mid.appendChild(el("b",null,({MT:"MT 7–19",M:"M 7–13",T:"T 13–19",N:"N 19–7"})[e.c]||e.c));if(e.loc)mid.appendChild(el("span",null,e.loc));r.appendChild(mid);
-    var dt=el("div","fxn");if(e.p){dt.appendChild(el("b",null,e.p.iso.slice(8)+"/"+e.p.iso.slice(5,7)));dt.appendChild(el("span",null,e.p.k===0?"hoje":"em "+e.p.k+" d · S"+e.p.s))}if(e.prazo)dt.appendChild(el("span",null,"prazo "+e.prazo));r.appendChild(dt);
-    r.onclick=function(){fixaPanel(e.dw,e.c,e.sems,NOME[e.dw]+" "+e.c)};cd.appendChild(r)})});
-  var dd=document.createElement("details");dd.style.marginTop="12px";var sm=document.createElement("summary");sm.textContent="Texto original do bot";dd.appendChild(sm);var pp=el("div",null,raw);pp.style.whiteSpace="pre-wrap";pp.style.opacity=".7";dd.appendChild(pp);cd.appendChild(dd);return}
- var d0=el("div",null,raw);d0.style.whiteSpace="pre-wrap";cd.appendChild(d0)}
+// O comando --fixas fornece o texto oficial da consulta do Sinapse.
+// Não completar quantidade, hospital fixo ou data a partir do calendário local.
+function fxNorm(text){return String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
+function fxCategory(line){
+ var t=fxNorm(line);
+ if(!/escala\s+fixa.*horario\s+vago/.test(t))return null;
+ if(/nao\s+tem\s+plantao\s+fixo/.test(t))return "livre";
+ if(/ja\s+e\s+fixo.*outro\s+hospital|para\s+trocar/.test(t))return "troca";
+ return "desconhecida"
+}
+function fxOfferLine(line){
+ var parts=line.trim().replace(/^•\s*/,"").split(/\s*·\s*/),first=parts.shift()||"";
+ var m=/^(Dom(?:ingo)?|Seg(?:unda)?|Ter(?:[çc]a)?|Qua(?:rta)?|Qui(?:nta)?|Sex(?:ta)?|S[aá]b(?:ado)?)\s+(MT|M|T|N|diurno|manh[ãa]|tarde|noturno)\b(?:\s+(.*))?$/i.exec(first);
+ if(!m)return null;
+ var c=m[2].toUpperCase().replace("DIURNO","MT").replace(/MANH[ÃA]/,"M").replace("TARDE","T").replace("NOTURNO","N");
+ var dw=DOW[fxNorm(m[1]).slice(0,3)];
+ if(dw===undefined)return null;
+ var row={dw:dw,c:c,turno:m[2].toUpperCase()+(m[3]?" "+m[3]:""),sems:[],loc:null,qtd:null,proxima:null,semProxima:null,fixo:null,prazo:null,extras:[],raw:line};
+ if(parts.length&&!/^(?:Sem(?:anas)?\b|\d+\s+vaga|pr[oó]x|prazo\b|voc[eê]\s+[eé]\s+fixo)/i.test(parts[0]))row.loc=parts.shift().trim()||null;
+ parts.forEach(function(p){
+  var w=/^Sem(?:anas)?\s+([1-4](?:\s*,\s*[1-4])*)\s*$/i.exec(p);
+  if(w){row.sems=Array.from(new Set(w[1].split(",").map(Number)));return}
+  var q=/^(\d+)\s+vaga(?:\(s\)|s)?\s*$/i.exec(p);
+  if(q&&Number.isSafeInteger(Number(q[1]))){row.qtd=Number(q[1]);return}
+  var n=/^pr[oó]x(?:\.|ima)?\s+(\d{2}\/\d{2}(?:\/\d{4})?)(?:\s*\(S([1-4])\))?\s*$/i.exec(p);
+  if(n){var bits=n[1].split("/").map(Number);if(bits[0]>=1&&bits[0]<=31&&bits[1]>=1&&bits[1]<=12){row.proxima=n[1];row.semProxima=n[2]?Number(n[2]):null;return}}
+  var f=/^voc[eê]\s+[eé]\s+fixo\s+(?:no|na|em)\s+(.+?)\s+nesse\s+hor[aá]rio\s*$/i.exec(p);
+  if(f){row.fixo=f[1];return}
+  var z=/^prazo\s+([\d/]+)\s*$/i.exec(p);if(z){row.prazo=z[1];return}
+  if(p.trim())row.extras.push(p.trim())
+ });
+ // Linha antiga que não contém as semanas separadas por pontos permanece visível,
+ // mas não é apresentada como ficha completa de uma categoria desconhecida.
+ if(!row.sems.length&&!row.loc&&!row.qtd&&!row.proxima)return null;
+ return row
+}
+function fxParseOffers(raw){
+ var sections=[],current=null,ignored=[];
+ function add(kind,heading){current={kind:kind,heading:heading||"",meta:[],rows:[],unknown:[]};sections.push(current);return current}
+ String(raw||"").split(/\r?\n/).forEach(function(line){
+  if(!line.trim())return;
+  var kind=fxCategory(line);
+  if(kind){add(kind,line);return}
+  var offer=fxOfferLine(line);
+  if(offer){if(!current)add("desconhecida");current.rows.push(offer);return}
+  if(/^\s*(?:Domingo|Segunda(?:-feira)?|Ter[cç]a(?:-feira)?|Quarta(?:-feira)?|Quinta(?:-feira)?|Sexta(?:-feira)?|S[aá]bado)\s*$/i.test(line))return;
+  if(current){if(/^Semanas do ciclo:|^Por dia da semana,/i.test(line))current.meta.push(line);else current.unknown.push(line)}
+  else ignored.push(line)
+ });
+ return {sections:sections,unknown:ignored}
+}
+function fxQty(n){return n===null?"Quantidade não informada":n+" vaga"+(n===1?"":"s")}
+function fxDecor(cd){
+ var raw=cd.textContent,parsed=fxParseOffers(raw),NOME=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+ if(!parsed.sections.some(function(s){return s.rows.length}))return;
+ cd.textContent="";
+ cd.appendChild(el("div","bm","Vagas da escala fixa do Sinapse (recorrentes). Datas e quantidades vêm da consulta; S1–S4 são as semanas do ciclo."));
+ var labels={livre:"Horários sem plantão fixo",troca:"Troca de plantão fixo",desconhecida:"Categoria não informada"};
+ parsed.sections.forEach(function(sec){
+  if(!sec.rows.length&&sec.kind==="desconhecida"&&!sec.unknown.length)return;
+  var cap=el("div","fxd",labels[sec.kind]);cap.style.fontSize="16px";cd.appendChild(cap);
+  if(sec.rows.length&&sec.rows.every(function(e){return e.qtd!==null}))cd.appendChild(el("div","bm",fxQty(sec.rows.reduce(function(n,e){return n+e.qtd},0))+" em "+sec.rows.length+" grupo"+(sec.rows.length===1?"":"s")));
+  sec.meta.filter(function(l){return /^Semanas do ciclo:/i.test(l)}).forEach(function(l){cd.appendChild(el("div","bm",l))});
+  var last=-1;
+  sec.rows.forEach(function(e){
+   if(e.dw!==last){cd.appendChild(el("div","vgw",NOME[e.dw]));last=e.dw}
+   var r=el("button","fxr fixed-offer");r.type="button";r.style.cssText="width:100%;box-sizing:border-box;border:0;color:inherit;font:inherit;text-align:left;";
+   var mid=el("div","fxt");mid.style.cssText="min-width:0;overflow-wrap:anywhere";
+   mid.appendChild(el("b",null,e.loc||"Hospital não informado"));
+   mid.appendChild(el("span",null,e.turno));
+   var pl=el("div","fxs");pl.style.cssText="flex-wrap:wrap;min-width:0;margin-top:4px";
+   if(e.sems.length)e.sems.forEach(function(n){pl.appendChild(el("span","fxp","S"+n))});else pl.appendChild(el("span",null,"Semanas não informadas"));
+   mid.appendChild(pl);
+   if(sec.kind==="troca"||e.fixo)mid.appendChild(el("span","fxe",e.fixo?"Fixo atual: "+e.fixo:"Fixo atual não informado"));
+   e.extras.forEach(function(t){mid.appendChild(el("span",null,t))});
+   r.appendChild(mid);
+   var dt=el("div","fxn");dt.style.flexShrink="0";dt.style.maxWidth="42%";
+   dt.appendChild(el("b",null,fxQty(e.qtd)));
+   dt.appendChild(el("span",null,e.proxima?"Próx. "+e.proxima+(e.semProxima?" (S"+e.semProxima+")":""):"Próxima data não informada"));
+   if(e.prazo)dt.appendChild(el("span",null,"Prazo "+e.prazo));
+   r.appendChild(dt);
+   r.onclick=function(){fixaPanel(e.dw,e.c,e.sems,{kind:sec.kind,offer:e})};
+   cd.appendChild(r)
+  });
+  sec.unknown.forEach(function(l){var d=el("div","bm",l);d.style.whiteSpace="pre-wrap";cd.appendChild(d)})
+ });
+ if(parsed.unknown.length){var q=el("div","bm",parsed.unknown.join("\n"));q.style.whiteSpace="pre-wrap";cd.appendChild(q)}
+ var dd=document.createElement("details");dd.style.marginTop="12px";dd.appendChild(el("summary",null,"Texto original do bot"));var pp=el("div",null,raw);pp.style.whiteSpace="pre-wrap";dd.appendChild(pp);cd.appendChild(dd)
+}
 function fixaPanel(dw,cod,sems,desc){var F=window.__fx&&window.__fx(),old=P.querySelector(".mw");if(old)old.remove();if(!F)return;
  var NOME=["domingo","segunda","terça","quarta","quinta","sexta","sábado"],TUR={MT:"MT 7–19",M:"M 7–13",T:"T 13–19",N:"N 19–7"};
  var sh=el("div","mw"),hd=el("div","mwh"),cl=el("button",null,"✕");cl.onclick=function(){sh.remove()};
  hd.appendChild(el("span",null,"Escala fixa"));hd.appendChild(cl);sh.appendChild(hd);
- var ban=el("div","fxb");ban.appendChild(el("b",null,"VAGA FIXA"));ban.appendChild(el("span",null,NOME[dw]+" · "+(TUR[cod]||cod)));ban.appendChild(el("i",null,sems.length>1?"semanas "+sems.join(" e "):"semana "+sems[0]));sh.appendChild(ban);
+ var offer=desc&&desc.offer,kind=desc&&desc.kind;
+ var ban=el("div","fxb");ban.appendChild(el("b",null,kind==="troca"?"TROCA DE FIXO":kind==="livre"?"VAGA FIXA SEM PLANTÃO":"VAGA FIXA"));
+ ban.appendChild(el("span",null,NOME[dw]+" · "+(offer?offer.turno:TUR[cod]||cod)));
+ ban.appendChild(el("i",null,sems.length?"Semanas "+sems.join(", "):"Semanas não informadas"));sh.appendChild(ban);
+ if(offer){var info=[offer.loc||"Hospital não informado",fxQty(offer.qtd),offer.proxima?"Próx. "+offer.proxima+(offer.semProxima?" (S"+offer.semProxima+")":""):"Próxima data não informada"];if(kind==="troca"||offer.fixo)info.push(offer.fixo?"Fixo atual: "+offer.fixo:"Fixo atual não informado");sh.appendChild(el("div","bc",info.join(" · ")))}
+ sh.appendChild(el("div","bm","Referência da escala salva no app; pode divergir da consulta do Sinapse."));
  var hoje=F.z(F.v);
  var g=el("div","fxm");g.appendChild(el("i",null,""));["D","S","T","Q","Q","S","S"].forEach(function(t,i){g.appendChild(el("b",i===dw?"on":"",t))});
  var noite=(cod==="N");
@@ -2644,11 +2718,11 @@ function fixaPanel(dw,cod,sems,desc){var F=window.__fx&&window.__fx(),old=P.quer
   var lb=el("i",linhaAlvo?"on":null,(k[0]==="mt"?"S"+(wi+1)+(wi===hoje?"•":"")+" ":"")+k[1]);g.appendChild(lb);
   w[k[0]].forEach(function(c,di){var x=el("span",null,c==="L"?"livre":c||"·");
    if(c&&c!=="L"&&F.fe[c]){x.style.background=F.fe[c];x.style.color="#fff"}
-   if(di===dw&&linhaAlvo){x.className="vg"+(c&&c!=="L"?" oc":"");x.textContent=(c&&c!=="L")?c+" já seu":"VAGA"}
+   if(di===dw&&linhaAlvo){x.className="vg"+(c&&c!=="L"?" oc":"");x.textContent=(c&&c!=="L")?c:"horário"}
    else{x.className="fd"}
    g.appendChild(x)})})});
  sh.appendChild(g);
- sh.appendChild(el("div","bm","☀︎ = dia (MT, M, T) · ☾ = noite (N) · • = semana de hoje no ciclo. Verde com VAGA = horário fixo disponível. Os demais ficam apagados."));
+ sh.appendChild(el("div","bm","☀︎ = dia (MT, M, T) · ☾ = noite (N) · • = semana de hoje no ciclo. Destaques indicam os horários do grupo acima, não confirmação de disponibilidade."));
  P.appendChild(sh)}
 // Textos já consultados, compartilhados só ao abrir o Bot. Não dispara fontes.
 var BTextKeys=["vagas","fichas_mes","fichas_sc","fichas_hc","fichas_bp","lembretes","ferias","fixas","passagens","holerite","salario"];
@@ -2751,8 +2825,8 @@ var VK="vagas";
 function PF(t){var out=[],hs=[],cur=null,tot=null;t.split("\n").forEach(function(l){if(/oferta\(s\), \d+ vaga\(s\)/.test(l)&&!/^\s/.test(l)){if(tot===null&&/Passagem de Escala Fixa/.test(l)){tot=out.length;cur=null}else{cur={i:out.length,n:0};hs.push(cur)}out.push(l);return}if(cur&&/×\d+/.test(l)){out.push(l.replace(/(\S+) ([MTN](?:\+[MTN])*) ×(\d+)/g,function(m,d,c,n){var p=c.split("+"),k=p.length-(p.indexOf("M")>=0&&p.indexOf("T")>=0?1:0);cur.n+=k*(+n);return d+" "+c.replace("M+T","MT")+" ×"+n}));return}out.push(l)});var s=0;hs.forEach(function(h){out[h.i]=out[h.i].replace(/\d+ vaga\(s\)/,h.n+" vaga(s)");s+=h.n});if(tot!==null)out[tot]=out[tot].replace(/\d+ vaga\(s\)/,s+" vaga(s)");return out.join("\n")}
 function VF(t){t=t.replace(/^diag escala fixa:[^\n]*\n/,"");return /Passagem de Escala Fixa/.test(t)?PF(t):t}
 function rV(bd){var bs=el("div","bs"),box=el("div");
- [["vagas","Escalas"],["ferias","Férias"],["fixas","Fixas"],["passagens","Passagens"]].forEach(function(x){var b=el("button",VK===x[0]?"on":"",x[1]);b.onclick=function(){VK=x[0];[].forEach.call(bs.children,function(c){c.className=""});b.className="on";box.textContent="";rX(box,VK,VF)};bs.appendChild(b)});
- bd.appendChild(bs);bd.appendChild(box);rX(box,VK,VF)}
+ [["vagas","Escalas"],["ferias","Férias"],["fixas","Fixas"],["passagens","Passagens"]].forEach(function(x){var b=el("button",VK===x[0]?"on":"",x[1]);b.onclick=function(){VK=x[0];[].forEach.call(bs.children,function(c){c.className=""});b.className="on";box.textContent="";rX(box,VK,VK==="fixas"?undefined:VF)};bs.appendChild(b)});
+ bd.appendChild(bs);bd.appendChild(box);rX(box,VK,VK==="fixas"?undefined:VF)}
 function draw(){if(tab!=="g")bxClearClinical();XT++;var bd=P.querySelector(".bb");if(P.classList.contains("on")){try{localStorage.setItem("botp",JSON.stringify({t:tab,ts:Date.now()}))}catch(e){}}bd.textContent="";dailyCard=null;routineCard=null;[].forEach.call(P.querySelectorAll(".bt button"),function(x){x.className=x.dataset.t===tab?"on":""});var on=P.querySelector(".bt .on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"});if(BSP[tab]){var xr=el("div","xr"),sx=el("div","bm",""),rf=el("button",null,"↻ Atualizar");xr.appendChild(sx);xr.appendChild(rf);bd.appendChild(xr);BST=sx;bst();rf.onclick=function(){sx.textContent="Atualizando…";if("h"===tab)hojeCarrega(!0);else{FG=XT+1;draw()}}}else BST=null;if(tab==="c"||tab==="t")dailyCheckMount(bd);if(tab==="c")rC(bd);else if(tab==="n")rN(bd);else if(tab==="t")rT(bd);else if(tab==="a")rA(bd);else if(tab==="h")rH(bd);else if(tab==="v")rV(bd);else if(tab==="g")rG(bd);else if(tab==="s"){rX(bd,"salario");botHolerite(bd);bd.appendChild(el("div","bm","Holerites no Sinapse (toque no comando no Telegram para receber o arquivo)"));rX(bd,"holerite")}else if(tab==="l")rX(bd,"lembretes",function(t){return t.split("\n\nExemplos")[0].replace(/\n\s+apagar:.*$/gm,"")});else rF(bd)}
 function build(){P=el("div");P.id="botp";var h=el("div","bh"),back=el("button",null,"‹");
  function closeBot(){bxClearClinical();P.classList.remove("on");try{localStorage.removeItem("botp")}catch(e){}}

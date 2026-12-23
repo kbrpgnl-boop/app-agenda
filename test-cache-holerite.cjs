@@ -4,7 +4,7 @@ const {chromium}=require("playwright");
 const fixture=require("./test-holerite-fixture.cjs"),files={"index.html":"text/html; charset=utf-8","version.json":"application/json","sw.js":"text/javascript","manifest.webmanifest":"application/manifest+json","icon-192.png":"image/png","icon-512.png":"image/png"};
 const tunnel="https://fixture-holerite-cache.trycloudflare.com",key="fake-key-only-for-test-0123456789",dev="a".repeat(32);
 async function run(){
- let mode="modern",auth=true,requests=0;
+ let mode="modern",auth=true,requests=0,offline=false;
  const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,"http://localhost").pathname,name=pathname==="/app-agenda/"?"index.html":pathname.split("/").pop();
   if(pathname==="/blank"){res.writeHead(200,{"Content-Type":"text/html"});return res.end("<!doctype html><title>fixture</title>")}
@@ -25,6 +25,8 @@ async function run(){
    if(u.hostname==="accounts.google.com")return r.fulfill({contentType:"text/javascript",body:"window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}}"});
    if(u.hostname==="www.googleapis.com")return reply(r,{items:[]});
    if(u.origin===tunnel){
+    // Intercepted responses can otherwise bypass Chromium network emulation.
+    if(offline)return r.abort("internetdisconnected");
     if(u.pathname==="/app/holerite-comparacao"){
      requests++;
      if(mode==="fail")return r.abort("failed");
@@ -73,10 +75,10 @@ async function run(){
   assert.equal(await input.inputValue(),"2026-09");assert.equal(requests,before);assert.match(await out.innerText(),/09:00/);
   // Reabertura offline não consulta o holerite nem finge autorização atual.
   await page.waitForFunction(async()=>Boolean(navigator.serviceWorker.controller&&await caches.match(new URL("index.html",location.href).href)));
-  await ctx.setOffline(true);await page.reload();await open();
+  offline=true;await ctx.setOffline(true);await page.reload();await open();
   await page.getByText(/Cópia anteriormente autorizada/).waitFor();
   assert.match(await out.innerText(),/09:00/);assert.equal(requests,before);
-  await ctx.setOffline(false);
+  await ctx.setOffline(false);offline=false;
   // Sem WebCrypto a cópia não é aberta, embora tenha sido guardada antes.
   await page.locator("#botp .bt").getByRole("button",{name:"Status",exact:true}).click();
   await page.evaluate(()=>Object.defineProperty(window.crypto,"subtle",{value:undefined,configurable:true}));

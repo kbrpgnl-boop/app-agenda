@@ -10,6 +10,7 @@ function calendarFilterChange(value){
  P();
 }
 function calendarTools(summary){
+ vistosBusca();
  var wrap=C("cal-tools"), select=C("cal-filter"), button=C("msum");
  wrap.hidden=false;
  select.value=calendarFilter;
@@ -28,7 +29,7 @@ function calendarDayFilterNote(root){
 }
 // Ajusta só as prévias do mês, sem alterar os títulos usados nos detalhes.
 var vistosDados=null,vistosAte=0,vistosScope=null,vistosCache=null,vistosFlight=null;
-var vistosEventos=new WeakMap();
+var vistosEventos=new WeakMap(),vistosDetalhes=[];
 function vistosHash(data){
  if(!window.crypto||!window.crypto.subtle)return Promise.resolve(null);
  return window.crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(data))).then(function(b){
@@ -52,7 +53,7 @@ function vistosBusca(){
    vistosCache=hash;
    try{
     var saved=JSON.parse(localStorage.getItem("agenda-vistos-v2"));
-    if(saved&&saved.scope===hash&&vistosValido(saved.data)&&!vistosDados){vistosDados=saved.data;P()}
+    if(saved&&saved.scope===hash&&vistosValido(saved.data)&&!vistosDados){vistosDados=saved.data;P();vistosAtualizarDetalhes()}
     else if(saved&&saved.scope===hash&&!vistosValido(saved.data))localStorage.removeItem("agenda-vistos-v2")
    }catch(e){}
   })
@@ -70,7 +71,7 @@ function vistosBusca(){
     else{var saved=JSON.parse(localStorage.getItem("agenda-vistos-v2"));if(saved&&saved.scope===hash)localStorage.removeItem("agenda-vistos-v2")}
    }catch(e){}
   });
-  P()
+  P();vistosAtualizarDetalhes()
  }).catch(function(){}).finally(function(){clearTimeout(timer);if(vistosFlight===ac)vistosFlight=null})
 }
 window.__vistosModo=function(){if(vistosFlight)vistosFlight.abort();vistosAte=0};
@@ -91,11 +92,34 @@ function vistoStatus(ev,day,shift){
  return verdict==="ambos"||verdict==="escala"||verdict==="diverge"?verdict:null
 }
 var vistosFrame=false;
-function vistosDesenho(){if(vistosFrame)return;vistosFrame=true;requestAnimationFrame(function(){vistosFrame=false;if(b.page==="ag"&&b.view==="m")P()})}
+function vistosDesenho(){if(vistosFrame)return;vistosFrame=true;requestAnimationFrame(function(){vistosFrame=false;if(b.page==="ag")vistosAtualizarDetalhes()})}
 function vistosMarcaTempo(){
  // Remove a faixa antiga; a data fica no título do resumo e os sinais nos plantões.
  var stamp=C("vistos-hora");
  if(stamp)stamp.remove()
+}
+function vistosSinal(ev){
+ var shift=O(ev),estado=shift?vistoStatus(ev,ev.d,shift):null;
+ return estado==="ambos"?"✓✓ Planilha e Sinapse conferidos":estado==="escala"?"✓ Planilha conferida":estado==="diverge"?"⚠ Divergência na conferência":"";
+}
+function vistosAtualizarDetalhes(){
+ if(!vistosDetalhes.length)return;
+ var overlay=C("ovs");
+ if(!overlay||!overlay.classList.contains("on"))return;
+ vistosDetalhes.forEach(function(item){
+  var atual=E(item.ev.d).find(function(x){return x.id===item.ev.id});
+  var texto=atual===item.ev?vistosSinal(item.ev):"";
+  item.node.textContent=texto?(item.ev.x?" · ":"")+texto:"";
+  item.node.hidden=!texto;
+ })
+}
+function vistosObservacao(ev,card){
+ if(!O(ev))return;
+ var obs=card.querySelector(".ds");
+ if(!obs){obs=h("div","ds");card.appendChild(obs)}
+ var node=h("span","obs-visto","");
+ node.hidden=true;obs.appendChild(node);
+ vistosDetalhes.push({ev:ev,node:node});
 }
 function MChip(ev,day){
  vistosBusca();
@@ -110,20 +134,10 @@ function MChip(ev,day){
   var preferred=saturday?(designation?shift.loc+" "+designation:(shift.night?"N ":"")+shift.loc):period+" "+shift.loc+(code?" P"+code[1]:designation?" "+designation:"");
   chip=h("div","month-chip month-shift"+(shift.night?" month-night":""));
   chip.appendChild(h("span","month-shift-text",preferred));
-  var estado=vistoStatus(ev,day,shift);
-  var sinal=estado==="ambos"?"✓✓":estado==="escala"?"✓":estado==="diverge"?"⚠":"";
-  if(sinal){
-   chip.classList.add("has-visto");
-   var mark=h("span","month-visto",sinal);
-   mark.setAttribute("aria-hidden","true");
-   mark.dataset.status=estado;
-   chip.appendChild(mark)
-  }
   chip.dataset.monthWide=preferred
  }else chip=h("div","month-chip month-event",full.replace(/\s+/g," ").trim());
  chip.style.background=S(ev);
- chip.title=full+(estado==="ambos"?" · Escala publicada e Sinapse confirmados":estado==="escala"?" · Posição na escala publicada confirmada":estado==="diverge"?" · Divergência na conferência":"");
- if(estado)chip.setAttribute("aria-label",chip.title);
+ chip.title=full;
  return chip
 }
 function fitMonthShift(chip){
@@ -133,8 +147,7 @@ function fitMonthShift(chip){
  label.style.letterSpacing="";
  label.style.transform="";
  label.textContent=chip.dataset.monthWide;
- var mark=chip.querySelector(".month-visto");
- var room=chip.clientWidth-2-(mark?Math.ceil(mark.getBoundingClientRect().width)+2:0); // 1px de padding em cada lado
+ var room=chip.clientWidth-2; // 1px de padding em cada lado
  if(room<=0||label.getBoundingClientRect().width<=room)return;
  // Mantém todos os termos; adapta somente a tipografia da prévia.
  label.textContent=label.textContent.replace(/ /g," ");
@@ -193,7 +206,7 @@ function N(){
   day.date.appendChild(more)
  })
 }
-function A(a){var t=c(a);return n[t.getUTCDay()]+", "+t.getUTCDate()+" de "+e[t.getUTCMonth()]}function U(e){return"string"==typeof e&&0===e.indexOf("https://")?e:""}function H(e,a,n){var t=h(n?"div":"button","er"),o=h("i");o.style.background=S(e),t.appendChild(o);var i=h("div");return i.appendChild(h("div","tm",(a?A(e.d)+" · ":"")+function(e){return e.h?e.h+(e.he?" – "+e.he:""):"Dia inteiro"}(e))),i.appendChild(h("div","tt",e.t)),e.x&&i.appendChild(h("div","ds",e.x)),t.appendChild(i),t}function q(e){b.sel=e;var a=C("sheet");a.textContent="",a.appendChild(h("h2","",A(e)));calendarDayFilterNote(a);var n=E(e);n.length||a.appendChild(h("div","empty","Nenhum evento")),n.forEach(function(e){var n=H(e,!1,!0);n.style.cursor="default";var t=n.lastChild;if(e.l){var o=U(e.l);if(o){var i=h("a","",o);i.href=o,i.target="_blank",i.rel="noopener",i.style.display="block",i.style.wordBreak="break-all",t.appendChild(i)}else t.appendChild(h("div","ds",e.l))}if(t.appendChild(h("div","src","f"===e.k?"Feriados no Brasil":"Meus eventos")),b.mcp&&"m"===e.k&&e.rid&&0!==String(e.rid).indexOf("ical_")&&(!e.e||e.e===u(e.d,1))){var r=h("button","eb","Editar");r.onclick=function(){C("ovs").classList.remove("on"),ne(e.d,e)},t.appendChild(r)}var l=U(e.u);if(l){var d=h("a","","Abrir no Google Agenda");d.href=l,d.target="_blank",d.rel="noopener",t.appendChild(d)}a.appendChild(n)});var t=h("button","btn2","+ Adicionar neste dia");t.onclick=function(){C("ovs").classList.remove("on"),ne(e)},a.appendChild(t),L(),C("ovs").classList.add("on")}function P(){FXV();if(window.__sn)window.__sn();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();if(C("app").className="ag"===b.page?("m"===b.view?"mmcal":""):"pgx pg"+b.page,function(){L();var a=C("mt");if("fx"===b.page)a.textContent="Escala fixa";else if("sal"===b.page)a.textContent="Salário";else if(a.textContent=e[b.m],b.y!==+v.slice(0,4)){var n=h("small","",String(b.y));a.appendChild(n)}C("todn").textContent=String(+v.slice(8)),D()}(),"fx"!==b.page)if("sal"!==b.page){var a=b.view;C("wd").style.display="m"===a?"":"none";calendarTools(I()),C("grid").style.display="m"===a?"flex":"none",C("week").style.display="w"===a?"flex":"none",C("vm").classList.toggle("on","m"===a),C("vw").classList.toggle("on","w"===a),"w"===a?function(){var a=C("week");a.textContent="";for(var t=[],o=s(new Date(Date.UTC(b.y,b.m+1,0))),i=s(new Date(Date.UTC(b.y,b.m,1))),r=x(i);r<=o;r=u(r,1))t.push(r);a.appendChild((l=I(),d=h("div","wst"),[[l.tot,"plantões"],[l.nd,"☀︎ diurnos"],[l.nn,"☾ noturnos"],[l.free,"dias livres"],[l.best,"seguidos"]].forEach(function(a,n){var t=h(0===n?"button":"div",0===n?"sbtn":"");t.appendChild(h("b","",GN(a[0]))),t.appendChild(h("span","",a[1]+(0===n?" ›":""))),0===n&&(t.type="button",t.setAttribute("aria-label","Abrir salário de "+e[b.m]),t.onclick=function(){j(b.y,b.m)}),d.appendChild(t)}),d));var l,d;var f={};Te().forEach(function(e){"extra"!==e.t&&(f[e.d]=1)});var m=h("div","wrow whd");m.appendChild(h("div","wg",""));var y=h("div","wcard");y.appendChild(h("span","","")),y.appendChild(h("span","wl","☀︎ Dia")),y.appendChild(h("span","wl","☾ Noite")),m.appendChild(y),a.appendChild(m);var k=h("div","sbody");t.forEach(function(a,t){var o=c(a).getUTCDay(),i=[],r=[];calendarPreview(a).forEach(function(e){var a=O(e);(a&&a.night?r:i).push(e)}),1===+a.slice(8)&&t>0&&k.appendChild(function(a){var n=a.slice(0,7),t=0,o=0;g.forEach(function(e){if(e.d.slice(0,7)===n){var a=O(e);a&&(a.night?o+=a.w:t+=a.w)}});var i=h("div","wmr");i.appendChild(h("span","",e[+a.slice(5,7)-1]+" "+a.slice(0,4)));var r=h("button","mb",GN(t+o)+" plantões · "+GN(t)+" ☀︎ · "+GN(o)+" ☾ ›");return r.type="button",r.onclick=function(e){e.stopPropagation(),j(+a.slice(0,4),+a.slice(5,7)-1)},i.appendChild(r),i}(a));var l=h("div","wrow"+(a<v?" past":""));l.dataset.d=a,l.appendChild(h("div","wg",0===o?String(p(a)):""));var d=h("div","wcard"+(0===o?" su":"")+(6===o?" sa":"")+(a===v?" now":""));d.style.setProperty("--edge",B[z(a)][0]);var s=h("div","wdt"+(0===o?" su":"")+(a===v?" td":"")+(f[a]?" dv":""));s.appendChild(h("span","wdw",n[o])),s.appendChild(h("b","",String(+a.slice(8)))),d.appendChild(s);var u=h("div","wcol1"),C=h("div","wcol1");i.forEach(function(e){u.appendChild(R(e))}),r.forEach(function(e){C.appendChild(R(e))}),d.appendChild(u),d.appendChild(C),l.appendChild(d),l.onclick=function(){q(a)},k.appendChild(l)}),a.appendChild(k),Ie(k),k.addEventListener("scroll",function(){b.wscroll=k.scrollTop});var S=b.y+"-"+b.m,w=+v.slice(0,4)+"-"+(+v.slice(5,7)-1),T=b.wtarget||(S===w?v:i),L=b.wkey===S&&!b.wtarget&&null!=b.wscroll;b.wtarget=null,b.wkey=S,requestAnimationFrame(function(){if(L)k.scrollTop=b.wscroll;else{var e=k.querySelector('[data-d="'+T+'"]');e&&(k.scrollTop+=e.getBoundingClientRect().top-k.getBoundingClientRect().top),b.wscroll=k.scrollTop}})}():function(){
+function A(a){var t=c(a);return n[t.getUTCDay()]+", "+t.getUTCDate()+" de "+e[t.getUTCMonth()]}function U(e){return"string"==typeof e&&0===e.indexOf("https://")?e:""}function H(e,a,n){var t=h(n?"div":"button","er"),o=h("i");o.style.background=S(e),t.appendChild(o);var i=h("div");return i.appendChild(h("div","tm",(a?A(e.d)+" · ":"")+function(e){return e.h?e.h+(e.he?" – "+e.he:""):"Dia inteiro"}(e))),i.appendChild(h("div","tt",e.t)),e.x&&i.appendChild(h("div","ds",e.x)),t.appendChild(i),t}function q(e){b.sel=e;vistosDetalhes=[];vistosBusca();var a=C("sheet");a.textContent="",a.appendChild(h("h2","",A(e)));calendarDayFilterNote(a);var n=E(e);n.length||a.appendChild(h("div","empty","Nenhum evento")),n.forEach(function(e){var n=H(e,!1,!0);n.style.cursor="default";var t=n.lastChild;vistosObservacao(e,t);if(e.l){var o=U(e.l);if(o){var i=h("a","",o);i.href=o,i.target="_blank",i.rel="noopener",i.style.display="block",i.style.wordBreak="break-all",t.appendChild(i)}else t.appendChild(h("div","ds",e.l))}if(t.appendChild(h("div","src","f"===e.k?"Feriados no Brasil":"Meus eventos")),b.mcp&&"m"===e.k&&e.rid&&0!==String(e.rid).indexOf("ical_")&&(!e.e||e.e===u(e.d,1))){var r=h("button","eb","Editar");r.onclick=function(){C("ovs").classList.remove("on"),ne(e.d,e)},t.appendChild(r)}var l=U(e.u);if(l){var d=h("a","","Abrir no Google Agenda");d.href=l,d.target="_blank",d.rel="noopener",t.appendChild(d)}a.appendChild(n)});var t=h("button","btn2","+ Adicionar neste dia");t.onclick=function(){C("ovs").classList.remove("on"),ne(e)},a.appendChild(t),L(),C("ovs").classList.add("on"),vistosAtualizarDetalhes()}function P(){FXV();if(window.__sn)window.__sn();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();if(C("app").className="ag"===b.page?("m"===b.view?"mmcal":""):"pgx pg"+b.page,function(){L();var a=C("mt");if("fx"===b.page)a.textContent="Escala fixa";else if("sal"===b.page)a.textContent="Salário";else if(a.textContent=e[b.m],b.y!==+v.slice(0,4)){var n=h("small","",String(b.y));a.appendChild(n)}C("todn").textContent=String(+v.slice(8)),D()}(),"fx"!==b.page)if("sal"!==b.page){var a=b.view;C("wd").style.display="m"===a?"":"none";calendarTools(I()),C("grid").style.display="m"===a?"flex":"none",C("week").style.display="w"===a?"flex":"none",C("vm").classList.toggle("on","m"===a),C("vw").classList.toggle("on","w"===a),"w"===a?function(){var a=C("week");a.textContent="";for(var t=[],o=s(new Date(Date.UTC(b.y,b.m+1,0))),i=s(new Date(Date.UTC(b.y,b.m,1))),r=x(i);r<=o;r=u(r,1))t.push(r);a.appendChild((l=I(),d=h("div","wst"),[[l.tot,"plantões"],[l.nd,"☀︎ diurnos"],[l.nn,"☾ noturnos"],[l.free,"dias livres"],[l.best,"seguidos"]].forEach(function(a,n){var t=h(0===n?"button":"div",0===n?"sbtn":"");t.appendChild(h("b","",GN(a[0]))),t.appendChild(h("span","",a[1]+(0===n?" ›":""))),0===n&&(t.type="button",t.setAttribute("aria-label","Abrir salário de "+e[b.m]),t.onclick=function(){j(b.y,b.m)}),d.appendChild(t)}),d));var l,d;var f={};Te().forEach(function(e){"extra"!==e.t&&(f[e.d]=1)});var m=h("div","wrow whd");m.appendChild(h("div","wg",""));var y=h("div","wcard");y.appendChild(h("span","","")),y.appendChild(h("span","wl","☀︎ Dia")),y.appendChild(h("span","wl","☾ Noite")),m.appendChild(y),a.appendChild(m);var k=h("div","sbody");t.forEach(function(a,t){var o=c(a).getUTCDay(),i=[],r=[];calendarPreview(a).forEach(function(e){var a=O(e);(a&&a.night?r:i).push(e)}),1===+a.slice(8)&&t>0&&k.appendChild(function(a){var n=a.slice(0,7),t=0,o=0;g.forEach(function(e){if(e.d.slice(0,7)===n){var a=O(e);a&&(a.night?o+=a.w:t+=a.w)}});var i=h("div","wmr");i.appendChild(h("span","",e[+a.slice(5,7)-1]+" "+a.slice(0,4)));var r=h("button","mb",GN(t+o)+" plantões · "+GN(t)+" ☀︎ · "+GN(o)+" ☾ ›");return r.type="button",r.onclick=function(e){e.stopPropagation(),j(+a.slice(0,4),+a.slice(5,7)-1)},i.appendChild(r),i}(a));var l=h("div","wrow"+(a<v?" past":""));l.dataset.d=a,l.appendChild(h("div","wg",0===o?String(p(a)):""));var d=h("div","wcard"+(0===o?" su":"")+(6===o?" sa":"")+(a===v?" now":""));d.style.setProperty("--edge",B[z(a)][0]);var s=h("div","wdt"+(0===o?" su":"")+(a===v?" td":"")+(f[a]?" dv":""));s.appendChild(h("span","wdw",n[o])),s.appendChild(h("b","",String(+a.slice(8)))),d.appendChild(s);var u=h("div","wcol1"),C=h("div","wcol1");i.forEach(function(e){u.appendChild(R(e))}),r.forEach(function(e){C.appendChild(R(e))}),d.appendChild(u),d.appendChild(C),l.appendChild(d),l.onclick=function(){q(a)},k.appendChild(l)}),a.appendChild(k),Ie(k),k.addEventListener("scroll",function(){b.wscroll=k.scrollTop});var S=b.y+"-"+b.m,w=+v.slice(0,4)+"-"+(+v.slice(5,7)-1),T=b.wtarget||(S===w?v:i),L=b.wkey===S&&!b.wtarget&&null!=b.wscroll;b.wtarget=null,b.wkey=S,requestAnimationFrame(function(){if(L)k.scrollTop=b.wscroll;else{var e=k.querySelector('[data-d="'+T+'"]');e&&(k.scrollTop+=e.getBoundingClientRect().top-k.getBoundingClientRect().top),b.wscroll=k.scrollTop}})}():function(){
  var month=w(b.y,b.m),grid=C("grid");
  grid.textContent="";
  for(var day=month.start;day<=month.end;){

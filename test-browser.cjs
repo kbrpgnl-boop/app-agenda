@@ -338,6 +338,16 @@ async function run(){
   await page.locator("#botp .bt").getByRole("button",{name:"Fichas",exact:true}).click();
   await page.getByText("Cópia central fictícia de fichas",{exact:true}).waitFor({state:"visible"});assert(await page.evaluate(()=>Object.keys(localStorage).every(k=>!k.startsWith("bx_fichas_"))),"listagem não persiste no navegador");
   assert.equal(calls.filter(x=>x.path.startsWith("/app/texto/")).length,0,"abrir as telas não consulta fonte");
+  // Regressão de escopo: fechar Fichas pela navegação geral precisa chamar a
+  // função de limpeza privada do painel através da interface compartilhada.
+  await nav("Agenda").click();
+  await page.locator("#botp").waitFor({state:"hidden"});
+  noErr();
+  central.fichas_mes={...central.fichas_mes,txt:"Nova cópia central fictícia de fichas",ts:central.fichas_mes.ts+1};
+  await nav("Bot do celular").click();
+  await page.getByText("Nova cópia central fictícia de fichas",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await page.getByText("Cópia central fictícia de fichas",{exact:true}).count(),0);
+  noErr();
   await page.locator("#botp .bt").getByRole("button",{name:"Vagas",exact:true}).click();
   await page.getByRole("button",{name:"↻ Atualizar fonte",exact:true}).click();
   await page.getByText("Consulta de teste concluída",{exact:true}).waitFor({state:"visible"});

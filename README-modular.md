@@ -26,6 +26,8 @@ integrações do app. Para testar só se fontes e saída coincidem:
 | Estrutura da tela | `interface.html` |
 | Estilos | `estilo-*.css`, separados por região da interface |
 | Calendário, filtros e vistos | `calendario-estado.js`, `calendario-visualizacao.js`, `calendario-eventos.js` |
+| Credenciais do bot (foto única por requisição) | `credenciais-bot.js` |
+| Links de configuração (chave, servidor, planilhas) e confirmação | `links-configuracao.js` |
 | Sincronização, autenticação e Google direto | `sincronizacao-google.js` |
 | Escala fixa | `escala-fixa.js` |
 | Seleção de planilhas, fila, cópia offline | `planilhas-selecao.js`, `planilhas-fila-cache.js` |

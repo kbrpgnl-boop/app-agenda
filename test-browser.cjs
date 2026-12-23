@@ -69,7 +69,7 @@ function serve(){return new Promise(resolve=>{
 async function run(){
  const server=await serve(),origin="http://127.0.0.1:"+server.address().port,url=origin+"/app-agenda/";
  let browser;try{
-  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+  browser=await chromium.launch({headless:true});
   const ctx=await browser.newContext({viewport:{width:Number(process.env.AGENDA_TEST_WIDTH||393),height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
   let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,calendarMode="normal",financeReadFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};

@@ -153,10 +153,170 @@
 #app.mmcal #addbar{display:none}
 body:has(#botp.on) #google-auth{display:none!important}
 #app.mmcal #grid{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
-#toast{bottom:calc(92px + env(safe-area-inset-bottom))}body #botp{bottom:calc(70px + env(safe-area-inset-bottom))}</style> <nav id="nav" aria-label="Navegação"><button data-p="ag" aria-label="Agenda" title="Agenda"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button><button data-p="fx" aria-label="Escala fixa" title="Escala fixa"><svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg></button><button data-p="sal" aria-label="Salário" title="Salário"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8m0 8v1.5"/></svg></button><button data-p="bot" aria-label="Bot do celular" title="Bot do celular"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 8V5M9.5 13.2h.01M14.5 13.2h.01"/></svg></button><button data-p="aj" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></nav> <div id="toast" role="status"></div> <div class="ov" id="sr" style="z-index:30"> <div class="bar"><button class="ib" id="sc" aria-label="Fechar busca"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input id="si" type="search" placeholder="Buscar eventos" autocomplete="off"></div> <div class="res" id="sres"></div> </div> </div> <div class="ov" id="ovd"><div id="drawer" role="dialog" aria-modal="true"></div></div> <style>#ovd{position:fixed;width:min(1400px,96vw);margin:0 auto;z-index:100}</style> <style>.wst{display:none!important}</style><script type="application/json" id="snap">[]</script> <script>(function(){
+#toast{bottom:calc(92px + env(safe-area-inset-bottom))}body #botp{bottom:calc(70px + env(safe-area-inset-bottom))}</style> <nav id="nav" aria-label="Navegação"><button data-p="ag" aria-label="Agenda" title="Agenda"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button><button data-p="fx" aria-label="Escala fixa" title="Escala fixa"><svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg></button><button data-p="sal" aria-label="Salário" title="Salário"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8m0 8v1.5"/></svg></button><button data-p="bot" aria-label="Bot do celular" title="Bot do celular"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 8V5M9.5 13.2h.01M14.5 13.2h.01"/></svg></button><button data-p="aj" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></nav> <div id="toast" role="status"></div> <div class="ov" id="sr" style="z-index:30"> <div class="bar"><button class="ib" id="sc" aria-label="Fechar busca"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input id="si" type="search" placeholder="Buscar eventos" autocomplete="off"></div> <div class="res" id="sres"></div> </div> </div> <div class="ov" id="ovd"><div id="drawer" role="dialog" aria-modal="true"></div></div> <style>#ovd{position:fixed;width:min(1400px,96vw);margin:0 auto;z-index:100}</style> <style>.wst{display:none!important}</style><script type="application/json" id="snap">[]</script> <script>// Credenciais do bot: chave, servidor e identidade são lidos sempre juntos, em uma foto imutável.
+// Cada requisição usa uma única foto; a resposta só vai para caches se a foto ainda valer.
+(function(){
+var LOCAL="http://127.0.0.1:8765";
+// Outra aba pode gravar entre duas leituras: só aceita quando duas passagens seguidas são iguais.
+function foto(campos){
+ function passada(){return campos.map(function(k){return localStorage.getItem(k)||""})}
+ for(var n=0,a=passada(),b;n<8;n++,a=b){b=passada();if(b.every(function(v,i){return v===a[i]}))return b}
+ return null
+}
+function novaId(){return (window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,""):Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,32)}
+function nomePadrao(){var u=navigator.userAgent||"";return /Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iPhone":"Computador"}
+// null = não foi possível ler um conjunto coerente; key vazia = sem bot configurado.
+function atual(){
+ try{
+  var f=foto(["bk","bu","dv","dn"]);
+  if(f&&f[0]&&!f[2]){localStorage.setItem("dv",novaId());f=foto(["bk","bu","dv","dn"])}
+  return f&&Object.freeze({key:f[0],base:f[1]||LOCAL,dev:f[2],nome:f[3]||nomePadrao()})
+ }catch(e){return null}
+}
+// O nome é só um rótulo: renomear o aparelho não invalida uma operação em andamento.
+function vale(c){var a=atual();return !!(a&&c&&a.key===c.key&&a.base===c.base&&a.dev===c.dev)}
+function cabecalhos(c){return {"X-Key":c.key,"Content-Type":"application/json","X-Dev":c.dev,"X-Nome":encodeURIComponent(c.nome)}}
+window.__bot_cred={LOCAL:LOCAL,foto:foto,novaId:novaId,atual:atual,vale:vale,cabecalhos:cabecalhos,
+ MUDOU:"A conexão do bot mudou. Feche e abra o app."};
+})();
+
+// Links de configuração (#k: chave, #u: servidor, #g:/#s: planilhas).
+// Um link é só um pedido: nada é gravado nem enviado antes da confirmação na tela.
+(function(){
+var CRED=window.__bot_cred,LOCAL=CRED.LOCAL,CAMPOS=["bk","bu","dv","dn","gid","sid"],aberto=null;
+// null = não é link de configuração; {erro} = recusado inteiro; senão, os campos pedidos.
+function analisar(hash){
+ var partes=String(hash||"").replace(/^#/,"").split("&").filter(function(p){return /^[kugs]:/.test(p)});
+ if(!partes.length)return null;
+ var r={},ok=partes.every(function(p){
+  var c=p.charAt(0),v=p.slice(2);if(r[c]!==undefined)return false;r[c]=v;
+  return c==="u"?v==="off"||/^[a-z0-9-]+\.trycloudflare\.com$/.test(v):/^[\w-]{20,200}$/.test(v)
+ });
+ if(!ok||r.u==="off"&&partes.length>1)return {erro:"O link de configuração é inválido."};
+ return r
+}
+// Compara o pedido com o que está salvo. null = nada a mudar.
+function plano(r){
+ var f=CRED.foto(CAMPOS);if(!f)return {erro:"A configuração está sendo alterada em outra aba."};
+ var a={};CAMPOS.forEach(function(k,i){a[k]=f[i]});
+ var p={antes:a,bk:a.bk,base:a.bu||LOCAL};
+ if(r.u==="off"){if(!a.bk&&!a.bu)return null;p.desligar=true;return p}
+ var alvo=r.u?"https://"+r.u:p.base;
+ // O Escalacel sempre manda o endereço junto com a chave. Sem ela, a chave salva iria para outro servidor.
+ if(alvo!==p.base&&!r.k)return {erro:"O link pede para trocar o servidor do bot sem informar a chave."};
+ if(r.k&&(r.k!==p.bk||alvo!==p.base)){
+  p.chave=r.k;p.alvo=alvo;p.mesma=r.k===p.bk;
+  p.novaIdentidade=!p.mesma&&alvo!==p.base
+ }
+ if(r.g&&r.g!==a.gid)p.gid=r.g;
+ if(r.s&&r.s!==a.sid)p.sid=r.s;
+ return p.chave||p.gid||p.sid?p:null
+}
+function por(k,v){if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}
+// Tudo ou nada. A chave sai primeiro e volta por último: ela nunca fica ao lado de um servidor que não é o dela.
+function gravar(p){
+ var antes=CRED.foto(CAMPOS),mexeNaChave=p.chave||p.desligar,copias=[];
+ if(!antes)return false;
+ try{
+  if(mexeNaChave)por("bk","");
+  // Outro bot: recebe uma identificação nova, gravada antes do endereço dele.
+  if(p.novaIdentidade){por("dn","");por("dv",CRED.novaId())}
+  if(p.desligar)por("bu","");
+  if(p.chave)por("bu",p.alvo===LOCAL?"":p.alvo);
+  if(p.gid)por("gid",p.gid);if(p.sid)por("sid",p.sid);
+  if(p.novaIdentidade){
+   // Cópias e tarefas do bot anterior: guardadas na memória até a gravação terminar.
+   copias=Object.keys(localStorage).filter(function(k){return /^(bc_|bot-job-)/.test(k)}).map(function(k){return [k,localStorage.getItem(k)]});
+   copias.forEach(function(c){localStorage.removeItem(c[0])})
+  }
+  if(p.chave)por("bk",p.chave);
+  return true
+ }catch(e){desfazer(antes,copias,mexeNaChave);return false}
+}
+function desfazer(antes,copias,mexeNaChave){
+ function tentar(k,v){try{por(k,v);return true}catch(e){return false}}
+ // Uma alteração somente de planilha nunca deve tocar as credenciais do bot.
+ if(!mexeNaChave){tentar("gid",antes[4]);tentar("sid",antes[5]);return}
+ // Primeiro libera o espaço dos valores novos; depois devolve os antigos, que já cabiam.
+ CAMPOS.forEach(function(k){if(k!=="bk"||mexeNaChave)tentar(k,"")});
+ var ok=CAMPOS.map(function(k,i){return k==="bk"||tentar(k,antes[i])}).every(Boolean);
+ copias.forEach(function(c){tentar(c[0],c[1])});
+ // Sem servidor e identidade restaurados, a chave não volta sozinha.
+ if(ok&&mexeNaChave)tentar("bk",antes[0])
+}
+function nomeServidor(u){return u===LOCAL?"este celular (127.0.0.1)":u.replace("https://","")}
+function linhas(p){
+ var L=[],vazio="nenhuma";
+ if(p.desligar)L.push(["Desconectar do bot",nomeServidor(p.base)]);
+ if(p.chave){
+  if(p.alvo!==p.base&&p.bk)L.push(["Servidor atual",nomeServidor(p.base)]);
+  L.push([p.alvo!==p.base?"Novo servidor":"Servidor",nomeServidor(p.alvo)]);
+  L.push(["Chave",p.mesma?"a mesma já salva neste aparelho":p.bk?"DIFERENTE da salva neste aparelho":"primeira chave neste aparelho"])
+ }
+ if(p.gid)L.push(["Planilha de Gastos/Salário atual",p.antes.gid||vazio],["Nova planilha de Gastos/Salário",p.gid]);
+ if(p.sid)L.push(["Planilha anterior (reserva) atual",p.antes.sid||vazio],["Nova planilha anterior (reserva)",p.sid]);
+ return L
+}
+function avisoDe(p){
+ if(p.desligar)return "O app esquecerá o servidor e a chave do bot. Só confirme se foi você que pediu.";
+ var t=[];
+ if(p.chave){
+  t.push("Sua agenda e suas planilhas poderão passar por esse servidor, que receberá a chave deste link e a identificação "+(p.novaIdentidade?"nova ":"")+"deste aparelho.");
+  if(p.bk&&!p.mesma)t.push("A chave é diferente: só continue se você trocou a chave ou reinstalou o bot.")
+ }
+ if(p.gid||p.sid)t.push("O app passará a ler e gravar na nova planilha.");
+ t.push("Só confirme se o link veio agora do seu próprio bot no Telegram.");
+ return t.join(" ")
+}
+function criar(tag,texto,css){var e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(css)e.style.cssText=css;return e}
+// acao ausente = apenas aviso. O padrão (foco, Esc, Voltar) é sempre cancelar.
+function mostrar(titulo,itens,texto,rotulo,acao){
+ if(aberto)aberto.remove();
+ var d=aberto=criar("dialog",null,"box-sizing:border-box;width:min(92vw,420px);max-height:86vh;overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--sheet,#fff);color:var(--fg,#111);font:15px/1.4 system-ui,sans-serif");
+ d.id="link-config";d.setAttribute("aria-labelledby","link-config-t");
+ var t=criar("h2",titulo,"margin:0 0 12px;font-size:18px");t.id="link-config-t";d.appendChild(t);
+ itens.forEach(function(x){var l=criar("div",null,"margin:0 0 9px;overflow-wrap:anywhere");l.appendChild(criar("div",x[0],"font-size:12px;color:var(--mut,#666)"));l.appendChild(criar("b",x[1]));d.appendChild(l)});
+ d.appendChild(criar("p",texto,"margin:12px 0 0"));
+ var css="flex:1;min-height:46px;border:0;border-radius:12px;font:600 15px system-ui,sans-serif;",bt=criar("div",null,"display:flex;gap:10px;margin-top:16px");
+ function fechar(){if(aberto===d)aberto=null;d.remove()}
+ var nao=criar("button",acao?"Cancelar":"Entendi",css+"background:var(--chip,#eee);color:inherit");nao.onclick=fechar;nao.autofocus=true;bt.appendChild(nao);
+ if(acao){var sim=criar("button",rotulo,css+"background:#c62828;color:#fff");sim.onclick=function(){fechar();acao()};bt.appendChild(sim)}
+ d.addEventListener("cancel",function(){setTimeout(fechar)});
+ d.appendChild(bt);document.body.appendChild(d);
+ if(d.showModal)d.showModal();else{d.setAttribute("open","");d.style.cssText+=";position:fixed;inset:0;margin:auto;height:fit-content;z-index:100002"}
+ nao.focus({preventScroll:true});d.scrollTop=0   // em tela pequena, o servidor aparece antes dos botões
+}
+function recusar(m){mostrar("Link recusado",[],m+" Nada foi alterado neste aparelho. Peça um link novo ao seu bot no Telegram.")}
+function propor(r){
+ var p=plano(r);if(!p)return;
+ if(p.erro)return recusar(p.erro);
+ mostrar(p.desligar?"Desconectar o bot?":"Um link quer mudar a configuração",linhas(p),avisoDe(p),p.desligar?"Desconectar":"Confirmar mudança",function(){
+  // Serializa confirmação e gravação entre abas. Sem esse recurso, não troca credenciais.
+  if(!navigator.locks||!navigator.locks.request)return recusar("Este navegador não permite uma alteração segura. Atualize-o.");
+  navigator.locks.request("agenda-config-bot",function(){
+   // Revalida DENTRO da trava; outra aba pode ter confirmado enquanto esta aguardava.
+   var f=CRED.foto(CAMPOS);
+   if(!f||CAMPOS.some(function(k,i){return k!=="dv"&&k!=="dn"&&f[i]!==p.antes[k]}))return propor(r);
+   if(!gravar(p))return recusar("Não consegui salvar a configuração.");
+   location.reload()
+  }).catch(function(){recusar("Não consegui salvar a configuração.")})
+ })
+}
+function receber(){
+ try{
+  var r=analisar(location.hash);if(!r)return;
+  // Tira a chave da barra de endereço e do histórico, mesmo se a pessoa cancelar.
+  history.replaceState(null,"",location.pathname);
+  if(r.erro)recusar(r.erro);else propor(r)
+ }catch(e){}
+}
+receber();window.addEventListener("hashchange",receber);
+})();
+
+(function(){
 var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets';
 var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false;
-try{tk=localStorage.getItem('gt');tx=+localStorage.getItem('gx')||0;var mh=/[#&]s:([\w-]{20,})/.exec(location.hash);var mk=/[#&]k:([\w-]{20,})/.exec(location.hash);var mu=/[#&]u:([a-z0-9-]+\.trycloudflare\.com)/.exec(location.hash);if(/[#&]u:off/.test(location.hash)){localStorage.removeItem('bu');localStorage.removeItem('bk');history.replaceState(null,'',location.pathname)}if(mu)localStorage.setItem('bu','https://'+mu[1]);if(mk){localStorage.setItem('bk',mk[1]);history.replaceState(null,'',location.pathname)}var mg=/[#&]g:([\w-]{20,})/.exec(location.hash);if(mg)localStorage.setItem('gid',mg[1]);if(mh){localStorage.setItem('sid',mh[1]);history.replaceState(null,'',location.pathname)}else if(mg)history.replaceState(null,'',location.pathname)}catch(e){}
+try{tk=localStorage.getItem('gt');tx=+localStorage.getItem('gx')||0;}catch(e){}
 function ov(show,msg){
 if(!bar){bar=document.createElement('div');bar.id='google-auth';bar.style.cssText='position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom));z-index:99999;padding:12px 16px;background:#1a73e8;color:#fff;font:600 15px system-ui,sans-serif;text-align:center;display:none;box-shadow:0 -2px 12px rgba(0,0,0,.3)';
 var b=document.createElement('button');b.textContent='Entrar com Google';b.style.cssText='margin-left:10px;padding:8px 14px;border:0;border-radius:18px;background:#fff;color:#1a73e8;font:700 14px system-ui,sans-serif';
@@ -182,18 +342,18 @@ function need(){return new Promise(function(ok,no){
  // No popup automático fora de um gesto. A cópia local continua disponível.
  if(authTimer===null)authTimer=setTimeout(function(){finishGoogleAuth(new Error('Entre com Google para sincronizar'));ov(true)},35000);
 })}
-function DV(){try{var d=localStorage.getItem('dv');if(!d){d=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,32);localStorage.setItem('dv',d)}return d}catch(e){return ''}}function DN(){try{var n=localStorage.getItem('dn');if(n)return n}catch(e){}var u=navigator.userAgent||'';return /Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iPhone':'Computador'}window.__dv=DV;window.__dn=DN;
 // Modo automático: sessão do bot quando disponível; Google direto quando não estiver.
 var pxMemo=null,pxFlight=null;
 function googleMode(){return localStorage.getItem("google-mode")==="direct"?"direct":"auto"}
 window.__googleMode=function(value){if(value==="auto"||value==="direct"){localStorage.setItem("google-mode",value);pxMemo=null;pxFlight=null;if(window.__vistosModo)window.__vistosModo()}return googleMode()};
-function proxyScope(){return {key:localStorage.getItem("bk"),base:localStorage.getItem("bu")||"http://127.0.0.1:8765"}}
-window.__vistosScope=function(){var s=proxyScope(),dev=DV();return validProxy(s)&&dev?[s.key,s.base,dev]:null};
+// Foto única de chave, servidor e identidade; nunca ler os campos separadamente.
+function proxyScope(){return window.__bot_cred.atual()||{key:"",base:"",dev:"",nome:""}}
+window.__vistosScope=function(){var s=proxyScope();return validProxy(s)&&s.dev?[s.key,s.base,s.dev]:null};
 window.__vistosConectado=function(){return googleMode()==="auto"&&pxMemo&&pxMemo.ok&&sameProxy(pxMemo.scope,proxyScope())&&Date.now()<pxMemo.until};
 function validProxy(scope){return scope.key&&/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$|^http:\/\/(127\.0\.0\.1|localhost):8765$/i.test(scope.base)}
-function sameProxy(a,b){return a&&b&&a.key===b.key&&a.base===b.base}
-function pxHeaders(scope){return {"X-Key":scope.key,"Content-Type":"application/json","X-Dev":DV(),"X-Nome":encodeURIComponent(DN())}}
-function rememberProxy(scope,ok){pxMemo={scope:scope,ok:ok,until:Date.now()+(ok?60000:300000)};if(window.__proxyStatus)window.__proxyStatus(ok)}
+function sameProxy(a,b){return a&&b&&a.key===b.key&&a.base===b.base&&a.dev===b.dev}
+function pxHeaders(scope){return window.__bot_cred.cabecalhos(scope)}
+function rememberProxy(scope,ok){if(!sameProxy(scope,proxyScope()))return;pxMemo={scope:scope,ok:ok,until:Date.now()+(ok?60000:300000)};if(window.__proxyStatus)window.__proxyStatus(ok)}
 async function proxyReady(){
  if(googleMode()==="direct"||navigator.onLine===false)return null;
  var scope=proxyScope();if(!validProxy(scope))return null;
@@ -212,27 +372,41 @@ function proxyUrl(u,base){
  if(u.indexOf("https://sheets.googleapis.com/")===0)return base+"/sheets/"+u.slice("https://sheets.googleapis.com/".length);
  return null;
 }
+var MUDOU="A conexão do bot mudou durante a operação. Sincronize de novo.";
 async function gf(u,o){
- o=Object.assign({},o||{});if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
- var scope=await proxyReady(),p=scope&&proxyUrl(u,scope.base);
- if(!p)return gfd(u,o);
- if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
- var mt=o.method||"GET",read=mt==="GET",ac,tm,x;
- if(!o.signal){ac=new AbortController();tm=setTimeout(function(){ac.abort()},read?8000:20000)}
- try{
-  x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||(ac&&ac.signal),cache:"no-store"});
-  if(x.ok){var result=x.status===204?null:await x.json();window.__via="bot";ov(false);return result}
-  var msg="";try{msg=(await x.json()).error.message}catch(e){}
-  if(mt==="DELETE"&&(x.status===404||x.status===410))return null;
-  // 401 da chave e caminho recusado são anteriores à gravação.
-  if(x.status===401||x.status===403&&msg==="caminho não permitido"){if(x.status===401)rememberProxy(scope,false);return gfd(u,o)}
-  if(read&&(x.status===502||x.status>=520||x.status===403)){rememberProxy(scope,false);return gfd(u,o)}
-  throw new Error(msg||"HTTP "+x.status);
- }catch(e){
-  if(read&&(!x||x.ok)){rememberProxy(scope,false);return gfd(u,o)}
-  if(!read&&!x){rememberProxy(scope,false);throw new Error("Não foi possível confirmar a gravação. Confira antes de tentar novamente.")}
-  throw e;
- }finally{if(tm)clearTimeout(tm)}
+ o=Object.assign({},o||{});
+ var mt=o.method||"GET",read=mt==="GET";
+ // Repete só o que ainda não foi enviado, ou leituras: uma gravação enviada nunca é refeita.
+ for(var volta=0;volta<3;volta++){
+  if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+  var auto=googleMode()==="auto",antes=auto?proxyScope():null,scope=await proxyReady(),p=scope&&proxyUrl(u,scope.base);
+  if(auto&&googleMode()==="auto"&&!sameProxy(antes,proxyScope()))continue;
+  if(!p)return gfd(u,o);
+  if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+  var ac=null,tm=null,x=null;
+  if(!o.signal){ac=new AbortController();tm=setTimeout(ac.abort.bind(ac),read?8000:20000)}
+  try{
+   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store"});
+   if(x.ok){
+    var result=x.status===204?null:await x.json();
+    if(read&&!sameProxy(scope,proxyScope()))continue;   // resposta do servidor anterior
+    window.__via="bot";ov(false);return result
+   }
+   var msg="";try{msg=(await x.json()).error.message}catch(e){}
+   if(read&&!sameProxy(scope,proxyScope()))continue;
+   if(mt==="DELETE"&&(x.status===404||x.status===410))return null;
+   // 401 da chave e caminho recusado são anteriores à gravação.
+   if(x.status===401||x.status===403&&msg==="caminho não permitido"){if(x.status===401)rememberProxy(scope,false);return gfd(u,o)}
+   if(read&&(x.status===502||x.status>=520||x.status===403)){rememberProxy(scope,false);return gfd(u,o)}
+   throw new Error(msg||"HTTP "+x.status);
+  }catch(e){
+   if(read&&!sameProxy(scope,proxyScope()))continue;
+   if(read&&(!x||x.ok)){rememberProxy(scope,false);return gfd(u,o)}
+   if(!read&&!x){rememberProxy(scope,false);throw new Error("Não foi possível confirmar a gravação. Confira antes de tentar novamente.")}
+   throw e;
+  }finally{if(tm)clearTimeout(tm)}
+ }
+ throw new Error(MUDOU)
 }
 // O Google direto nunca usa o túnel. Não reenviar uma escrita de resultado incerto.
 
@@ -248,7 +422,7 @@ function qs(o){var p=new URLSearchParams();Object.keys(o).forEach(function(k){if
 var readFlights=new Map(), calendarRevision=0, sheetsRevision=0;
 function sourceScope(){
  var p=proxyScope();
- return [googleMode(),p.key,p.base,tk,localStorage.getItem("gt"),tx];
+ return [googleMode(),p.key,p.base,p.dev,tk,localStorage.getItem("gt"),tx];
 }
 // Only expose comparison functions, not the auth tuple, outside the connector.
 var lastCalendarScope=null;
@@ -325,10 +499,21 @@ function checkedCall(srv,tool,a){
  var calendarWrite=/^(create|update|delete)_event$/.test(tool), sheetWrite=/^(batch_update|update_values)$/.test(tool);
  if(calendarWrite)calendarRevision++;
  if(sheetWrite)sheetsRevision++;
+ if(!calendarWrite&&!sheetWrite)return readCall(srv,tool,a);
  return api(srv,tool,a).finally(function(){
   if(calendarWrite)calendarRevision++;
   if(sheetWrite)sheetsRevision++;
  });
+}
+// Uma leitura pode ter várias páginas: não devolver metade de cada servidor.
+function readCall(srv,tool,a,again){
+ function id(){var p=proxyScope();return googleMode()==="direct"?"":JSON.stringify([p.key,p.base,p.dev])}
+ var antes=id();
+ return api(srv,tool,a).then(function(r){
+  if(id()===antes)return r;
+  if(!again)return readCall(srv,tool,a,true);
+  throw new Error("A conexão do bot mudou durante a operação. Sincronize de novo.")
+ })
 }
 window.claude={use:function(){return Promise.resolve({callTool:function(e,o,n){return checkedCall(e,o,n||{}).then(function(r){return{payload:r}},function(e){return Promise.reject({code:'tool_error',message:String(e&&e.message||e)})})}})}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
@@ -400,7 +585,7 @@ function vistosBusca(){
   if(ac.signal.aborted||vistosScope!==id||window.__googleMode()!=="auto"||JSON.stringify(window.__vistosScope())!==id)return;
   vistosDados=vistosValido(data)?data:null;
   vistosHash(scope).then(function(hash){
-   if(!hash||vistosScope!==id)return;
+   if(!hash||vistosScope!==id||JSON.stringify(window.__vistosScope())!==id)return;
    try{
     if(vistosDados)localStorage.setItem("agenda-vistos-v2",JSON.stringify({scope:hash,data:vistosDados}));
     else{var saved=JSON.parse(localStorage.getItem("agenda-vistos-v2"));if(saved&&saved.scope===hash)localStorage.removeItem("agenda-vistos-v2")}
@@ -593,7 +778,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.22-39";
+var APPV="2026.12.23-40";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -1816,14 +2001,26 @@ var mode=h("div","seg");[["auto","Automático"],["direct","Google direto"]].forE
 a.appendChild(h("div","sm","Automático usa o acesso do bot quando disponível. No HC, use Google direto para não consultar o Cloudflare."));
 a.appendChild(h("h3","","Sincronização"));var t=h("div");t.id="dst",t.textContent=T(),a.appendChild(t);var o=h("button","btn","Sincronizar agora");o.onclick=function(){C("ovd").classList.remove("on"),X()},a.appendChild(o),C("ovd").classList.add("on")},C("msum").onclick=function(){j(b.y,b.m)},C("cal-filter").onchange=function(){calendarFilterChange(this.value)},C("ovd").addEventListener("click",function(e){e.target===this&&this.classList.remove("on")}),C("prev").onclick=function(){G(-1)},C("next").onclick=function(){G(1)},C("tod").onclick=function(){b.page="ag",b.sel=null,b.y=+v.slice(0,4),b.m=+v.slice(5,7)-1,b.ws=x(v),b.wtarget=v,b.wkey=null,P(),Q()},C("addbar").onclick=function(){ne(b.sel||v)},C("ovf").addEventListener("click",function(e){e.target===this&&this.classList.remove("on")}),C("sync").onclick=X,C("ovs").addEventListener("click",function(e){e.target===this&&this.classList.remove("on")}),C("vm").onclick=function(){b.view="m",P()},C("vw").onclick=function(){b.view="w",b.wkey=null,P(),Q()},C("srch").onclick=function(){C("sr").classList.add("on"),C("si").value="",te(),setTimeout(function(){C("si").focus()},50)},C("sc").onclick=function(){C("sr").classList.remove("on")},C("si").addEventListener("input",te),C("grid").addEventListener("click",function(e){var a=e.target.closest?e.target.closest(".dc"):null;a&&a.dataset.d&&q(a.dataset.d)}),C("grid").addEventListener("keydown",function(e){var a=e.target.closest?e.target.closest(".dc"):null;if(a&&a.dataset.d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();q(a.dataset.d)}}),document.addEventListener("keydown",function(e){"Escape"!==e.key?e.target&&("INPUT"===e.target.tagName||"SELECT"===e.target.tagName)||("ArrowLeft"===e.key&&G(-1),"ArrowRight"===e.key&&G(1)):["ovs","ovf","sr","ovd"].forEach(function(e){C(e).classList.remove("on")})}),Ie(C("grid")),window.addEventListener("resize",function(){clearTimeout(Oe),Oe=setTimeout(N,100)}),function(){try{var e=JSON.parse(localStorage.getItem(oe)||"null");if(!(e&&e.ev&&e.ev.length&&e.at>l))return;g.clear(),e.ev.forEach(y),b.cov=e.cov||b.cov;var a=new Date(e.at);b.copyAt=d(a.getDate())+"/"+d(a.getMonth()+1)+" "+d(a.getHours())+":"+d(a.getMinutes())}catch(e){}}(),re(le()),P(),setInterval(function(){document.hidden||!b.mcp||V(!0,!0)},3e5),document.addEventListener("visibilitychange",function(){!document.hidden&&b.mcp&&V(!0,!0)});document.addEventListener("click",function(){setTimeout(function(){try{window.__sn()}catch(e){}},60)},!0);NavRestore();window.__sn=NavStore;window.__ev=function(dy){return E(dy)};window.__fx=function(){return{ve:ve,fe:fe,z:z,v:v}};window.__ymd={add:u,v:v};window.__chip=function(e){var oo=O(e);if(oo){var pp=oo.text.split(" · "),q=pp[2]||"",pm=/^P\d+/i.exec(q),rm=/(CO|Urg[eê]ncia)/i.exec(q),rl=rm?(/^urg/i.test(rm[1])?"URG":"CO"):"";return{t:(oo.night?"N ":"MT ")+oo.loc+(pm||rl?" "+(pm?pm[0].toUpperCase():"")+(pm&&rl?" ":"")+rl:""),c:S(e),n:oo.night}}return{t:k(e),c:S(e)}};var snl="";function tb(){try{var sk=b.page+b.view+b.fxv+b.y+b.m+b.ws;if(sk!==snl){snl=sk;window.__sn()}}catch(e){}}setInterval(function(){document.hidden||tb()},900);document.addEventListener("click",function(){setTimeout(tb,80)},!0);(function(){
 window.__vistosAPI=function(signal){return window.__vistosConectado()&&API===window.__vistosScope()[1]?api("/app/vistos-escala",{cache:"no-store",signal:signal}):Promise.resolve(null)};
-var API=localStorage.getItem("bu")||"http://127.0.0.1:8765",P=null,tab="c";
+var API=(window.__bot_cred.atual()||{}).base||window.__bot_cred.LOCAL,P=null,tab="c";
+// Foto única das credenciais. Esta aba só fala com o servidor com que foi aberta.
+function botCred(){
+ var c=window.__bot_cred.atual();
+ if(!c||c.base!==API)throw botMudou();
+ return c
+}
+// enviado=false: a requisição nem saiu.
+function botMudou(enviado){var e=new Error(window.__bot_cred.MUDOU);e.code="conexao_mudou";e.enviado=!!enviado;return e}
+function botVale(c){return window.__bot_cred.vale(c)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 var CP={"/app/pendencias":1,"/app/novidades":1,"/app/aparelhos":1,"/app/hoje":1},BI={},BST=null,FG=-1,BSP={c:"/app/pendencias",n:"/app/novidades",a:"/app/aparelhos",h:"/app/hoje"};
 function bhh(ts){var d=new Date(ts),n=new Date(),t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);return d.toDateString()===n.toDateString()?t:("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+t}
 function bst(){if(!BST||!BST.isConnected)return;var i=BI[BSP[tab]];BST.textContent=i?(i.c?"Salvo às ":"Atualizado às ")+bhh(i.ts)+(i.c?" · toque em ↻ para atualizar":""):"Sem cópia salva · toque em ↻"}
 function bcg(p){try{return JSON.parse(localStorage.getItem("bc_"+p)||"null")}catch(e){return null}}
 function bcx(){try{Object.keys(localStorage).filter(function(k){return 0===k.indexOf("bc_")}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
-async function api(p,o){var k=localStorage.getItem("bk");if(!k)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:{"X-Key":k,"Content-Type":"application/json","X-Dev":window.__dv(),"X-Nome":encodeURIComponent(window.__dn())}})}catch(e){if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt){if(p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
+async function api(p,o){var c=botCred();if(!c.key)throw new Error("Abra o link com a chave que o bot mandou no Telegram.");var mt=(o&&o.method)||"GET",cc=mt==="GET"&&CP[p],sv=cc?bcg(p):null;if(sv&&p==="/app/hoje"&&new Date(sv.ts).toDateString()!==new Date().toDateString())sv=null;if(sv&&!(o&&o.force)&&FG!==XT){BI[p]={ts:sv.ts,c:1};bst();return sv.j}var r;try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:o&&o.signal,cache:(o&&o.cache)||"default",headers:window.__bot_cred.cabecalhos(c)})}catch(e){if(mt==="GET"&&!botVale(c))throw botMudou(true);if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}var j={};try{j=await r.json()}catch(e){}
+ // Resposta do servidor ou da identidade anterior: não mostra nem repovoa as cópias. Um envio já feito mantém o resultado.
+ var vale=botVale(c);if(mt==="GET"&&!vale)throw botMudou(true);
+ if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt){if(vale&&p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
 var JOB_ID=/^[0-9a-f]{32}$/;
 function jobRecord(group){
  try{var j=JSON.parse(localStorage.getItem("bot-job-"+group)||"null");
@@ -1938,9 +2135,10 @@ function botHolerite(bd){
 }
 async function beginJob(group,kind,body){
  if((jobRecord(group)||{}).estado==="rodando")throw new Error("Já há uma tarefa a acompanhar neste painel.");
- var cap=await jobRequest("/app/job?cap=1");
+ var c=botCred(),cap=await jobRequest("/app/job?cap=1");
  if(!cap||cap.job_protocol!==1)throw new Error("Atualize o servidor do bot antes de iniciar esta tarefa.");
  if((jobRecord(group)||{}).estado==="rodando")throw new Error("Já há uma tarefa a acompanhar neste painel.");
+ if(!botVale(c))throw botMudou();
  var id=Array.from(crypto.getRandomValues(new Uint8Array(16)),function(x){return x.toString(16).padStart(2,"0")}).join("");
  var j={id:id,kind:kind,estado:"rodando"};
  try{saveJob(group,j)}catch(e){throw new Error("Não consegui guardar o código da tarefa. Nada foi enviado.")}
@@ -1949,7 +2147,7 @@ async function beginJob(group,kind,body){
   if(!r||r.id!==id)return j;
  }catch(e){
   // Só liberar quando o servidor confirmou explicitamente que não iniciou.
-  if(/^(job_busy|job_conflict|job_invalid)$/.test(e.code||"")){
+  if(/^(job_busy|job_conflict|job_invalid)$/.test(e.code||"")||e.code==="conexao_mudou"&&!e.enviado){
    if((jobRecord(group)||{}).id===id)localStorage.removeItem("bot-job-"+group);
    throw e
   }
@@ -2177,9 +2375,9 @@ function dailyCheckPaint(result){
  if(card.last.textContent!==result.last)card.last.textContent=result.last;
 }
 function botHealthScope(){
- try{return [localStorage.getItem("bu"),localStorage.getItem("bk")]}catch(e){return [null,null]}
+ try{var c=botCred();return [c.base,c.key,c.dev]}catch(e){return [null,null,null]}
 }
-function botHealthSame(a,b){return a[0]===b[0]&&a[1]===b[1]}
+function botHealthSame(a,b){return a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2]}
 function botHealthRequest(){
  var scope=botHealthScope(), flight=botHealthFlight;
  if(flight&&botHealthSame(flight.scope,scope))return flight.promise;
@@ -2220,17 +2418,17 @@ async function rS(bd){var c=el("div","bc","Status do bot: carregando…");bd.app
 function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar conexão"),out=el("div","bc",""),L=[];out.hidden=true;bd.appendChild(b);bd.appendChild(out);
  b.onclick=async function(){if(b.disabled)return;b.disabled=true;out.hidden=false;out.textContent="Testando conexão…";L=[];try{
  function add(x){L.push(x);out.textContent=L.join("\n")}
- var k=localStorage.getItem("bk");add("chave guardada: "+(k?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
+ var tem=window.__bot_cred.atual();add("chave guardada: "+(tem&&tem.key?"sim":"NÃO"));add("página: "+location.protocol+"//"+location.host);
  for(var nm of ["loopback-network","local-network-access"]){try{var q=await navigator.permissions.query({name:nm});add("permissão "+nm+": "+q.state)}catch(e){add("permissão "+nm+": indisponível")}}
  try{await fetch(API+"/ping",{mode:"no-cors"});add("1) acesso simples ao servidor: OK")}catch(e){add("1) acesso simples: FALHOU ("+e.name+": "+e.message+")")}
- try{var r=await fetch(API+"/ping",{headers:{"X-Key":k||"x","X-Dev":window.__dv()}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
+ try{var c=botCred(),r=await fetch(API+"/ping",{headers:c.key?{"X-Key":c.key,"X-Dev":c.dev}:{"X-Key":"x"}});add("2) com chave (CORS): HTTP "+r.status)}catch(e){add("2) com chave (CORS): FALHOU ("+e.name+": "+e.message+")")}
  try{await fetch(API+"/ping",{mode:"no-cors",targetAddressSpace:"loopback"});add("3) com targetAddressSpace: OK")}catch(e){add("3) targetAddressSpace: FALHOU ("+e.name+")")}
  try{await fetch("http://localhost:8765/ping",{mode:"no-cors"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
  add("fim do teste")}finally{b.disabled=false}}}
 async function rA(bd){
  bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
  var out=el("div");bd.appendChild(out);
- var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{await api("/app/trocar-chave",{method:"POST"});localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
+ var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
  function bt(txt,fn){var b=el("button","bx",txt);b.style.cssText="padding:9px;font-size:14px;margin:0;flex:1";b.onclick=fn;return b}
  async function post(o){await api("/app/aparelhos",{method:"POST",body:JSON.stringify(o)})}
  function aprovar(){
@@ -2258,7 +2456,7 @@ async function rA(bd){
   j.itens.forEach(function(it){var d=new Date(it.visto*1000),c=el("div","bc",""),t1=el("div",null,it.nome+(it.eu?" (este aparelho)":"")+(it.bloqueado?" — REMOVIDO":""));t1.style.fontWeight="700";
    c.appendChild(t1);c.appendChild(el("div","bm",it.tipo+" · "+(it.via==="internet"?"internet":"rede local")+" · visto "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes())));
    var r=el("div");r.style.cssText="display:flex;gap:8px;margin-top:6px";
-   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{await post({id:it.id,nome:n.trim()});if(it.eu)localStorage.setItem("dn",n.trim().slice(0,40))}catch(e){wm(e.message,1)}load()}));
+   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{var c=botCred();await post({id:it.id,nome:n.trim()});if(it.eu&&botVale(c))localStorage.setItem("dn",n.trim().slice(0,40))}catch(e){wm(e.message,1)}load()}));
    if(it.bloqueado)r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}));
    else if(!it.eu)r.appendChild(bt("Remover",async function(){if(!confirm("Remover "+it.nome+"? Ele perde o acesso pelo bot."))return;try{await post({id:it.id,bloqueado:true})}catch(e){wm(e.message,1)}load()}));
    c.appendChild(r);out.appendChild(c)})}catch(e){if(e.code==="aprovacao_necessaria"){tk.style.display="none";aprovar()}else out.appendChild(el("div","bm",e.message))}}
@@ -2391,10 +2589,10 @@ function bxSave(key,r){
  var origem=r.origem==="bot"?"bot":"aparelho";
  try{localStorage.setItem("bx_"+key,JSON.stringify({txt:r.txt,ts:r.ts,origem:origem}))}catch(e){}
 }
-async function bxScope(){
- var key=localStorage.getItem("bk");if(!key||!window.crypto||!crypto.subtle)throw Error("Cópia do bot indisponível.");
+async function bxScope(c){
+ c=c||botCred();var key=c.key;if(!key||!window.crypto||!crypto.subtle)throw Error("Cópia do bot indisponível.");
  var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
- if(localStorage.getItem("bk")!==key)throw Error("A conexão do bot mudou.");
+ if(!botVale(c))throw botMudou();
  var id=Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,"0")).join("");
  var previous=localStorage.getItem("bx_owner");
  if(previous&&previous!==id){BTextKeys.forEach(k=>localStorage.removeItem("bx_"+k));BTextAt=0}
@@ -2408,11 +2606,11 @@ function bxApply(data){
 function bxNotify(){Object.keys(BTextWatch).forEach(k=>{try{BTextWatch[k]()}catch(e){}})}
 async function bxSync(force){
  if(!navigator.onLine)return;
- var id=await bxScope();
+ var c=botCred(),id=await bxScope(c);
  if(BTextFlight&&BTextFlight.id===id)return BTextFlight.promise;
  if(!force&&Date.now()-BTextAt<20000)return;
- var flight={id:id},key=localStorage.getItem("bk");
- function vigente(){return localStorage.getItem("bk")===key&&localStorage.getItem("bx_owner")===id}
+ var flight={id:id};
+ function vigente(){return botVale(c)&&localStorage.getItem("bx_owner")===id}
  flight.promise=(async function(){
   try{
    var j=await api("/app/textos-cache",{force:1,strict:1,cache:"no-store"});
@@ -2447,12 +2645,12 @@ function rX(bd,key,filtro){
  }
  BTextWatch[key]=render;
  async function go(n,force){
-  var ix=++run,scope=localStorage.getItem("bx_owner"),chave=localStorage.getItem("bk");
   if(!ativo())return;
+  var ix=++run,scope=localStorage.getItem("bx_owner"),c=window.__bot_cred.atual();
   busy=true;rf.disabled=true;st.textContent="Consultando a fonte…";
   try{
    var j=await api("/app/texto/"+key+(force?"?f=1":"?cache=1"),{cache:"no-store"});
-   if(ix!==run||!ativo()||scope!==localStorage.getItem("bx_owner")||chave!==localStorage.getItem("bk"))return;
+   if(ix!==run||!ativo()||scope!==localStorage.getItem("bx_owner")||!botVale(c))return;
    if(j&&j.txt)bxSave(key,Object.assign({origem:"bot"},j));
    if(j&&j.rodando&&n<50){setTimeout(function(){go(n+1,false)},4000);return}
    busy=false;rf.disabled=false;render();

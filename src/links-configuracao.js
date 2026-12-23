@@ -42,9 +42,11 @@ function gravar(p){
   if(p.desligar)por("bu","");
   if(p.chave)por("bu",p.alvo===LOCAL?"":p.alvo);
   if(p.gid)por("gid",p.gid);if(p.sid)por("sid",p.sid);
-  if(p.novaIdentidade){
-   // Cópias e tarefas do bot anterior: guardadas na memória até a gravação terminar.
-   copias=Object.keys(localStorage).filter(function(k){return /^(bc_|bot-job-)/.test(k)}).map(function(k){return [k,localStorage.getItem(k)]});
+  if(p.novaIdentidade||mexeNaChave){
+   // Histórico financeiro é vinculado à chave, servidor e aparelho; limpa
+   // em toda troca/desconexão, restaurando somente se a transação falhar.
+   // Demais cópias e tarefas seguem a regra anterior de nova identidade.
+   copias=Object.keys(localStorage).filter(function(k){return /^agenda-holerite-v1:/.test(k)||p.novaIdentidade&&/^(bc_|bot-job-)/.test(k)}).map(function(k){return [k,localStorage.getItem(k)]});
    copias.forEach(function(c){localStorage.removeItem(c[0])})
   }
   if(p.chave)por("bk",p.chave);

@@ -71,7 +71,7 @@ async function run(){
  let browser;try{
   browser=await chromium.launch({headless:true});
   const ctx=await browser.newContext({viewport:{width:Number(process.env.AGENDA_TEST_WIDTH||393),height:852},isMobile:true,hasTouch:true,timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
-  let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,calendarMode="normal",financeReadFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
+  let holKind="legacy";let calls=[],unexpected=[],errors=[],offline=false,healthModern=true,healthFail=false,calendarMode="normal",financeReadFail=false,central={"fichas_mes":{txt:"Cópia central fictícia de fichas",ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"}};
   central.fixas={txt:require("./test-vagas-fixas-fixture.cjs").fixture,ts:Math.floor(Date.parse("2026-12-22T11:00:00Z")/1000),origem:"bot"};
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS,PUT,PATCH,DELETE","access-control-allow-headers":"*"};
   const reply=(route,value,status=200)=>route.fulfill({status,contentType:"application/json",headers:cors,body:JSON.stringify(value)});
@@ -116,7 +116,7 @@ async function run(){
     if(u.pathname==="/app/texto/vagas"&&u.searchParams.get("f")==="1"){
       central.vagas={txt:"Consulta de teste concluída",ts:Math.floor(Date.parse("2026-12-22T12:00:00Z")/1000),origem:"bot"};return reply(route,{...central.vagas,rodando:false});
     }
-    if(u.pathname==="/app/aparelhos")return reply(route,{itens:[{id:"fixture",nome:"Aparelho de teste",tipo:"Android",via:"local",visto:1766404800,eu:true,bloqueado:false}]});
+    if(u.pathname==="/app/aparelhos")return reply(route,{itens:[{id:req.headers()["x-dev"],nome:"Aparelho de teste",tipo:"Android",via:"local",visto:1766404800,eu:true,bloqueado:false}]});
     if(u.pathname==="/app/saude"){
      if(healthFail)return reply(route,{error:{message:"Teste indisponível"}},500);
      const s={processos:{bot:true,servidor:true,tunel:true},livre_mb:1000,agora:1766404800,inicio_servidor:1766404800,arquivos:{}};
@@ -129,7 +129,7 @@ async function run(){
      ]};
      return reply(route,s);
     }
-    if(u.pathname==="/app/holerite-comparacao")return reply(route,{estado:"indisponivel"});
+    if(u.pathname==="/app/holerite-comparacao")return reply(route,require("./test-holerite-fixture.cjs")(holKind,u.searchParams.get("competencia")));
     if(u.pathname==="/app/hoje")return reply(route,{mostrar:false});
     if(u.pathname.startsWith("/app/texto/"))return reply(route,{txt:"Dados sintéticos do bot",ts:1766404800,rodando:false});
     if(u.pathname.startsWith("/app/"))return reply(route,{itens:[]});
@@ -400,6 +400,37 @@ async function run(){
    assert.equal(await page.locator("#botp .bt button.on").textContent(),item);
    noErr();
   }
+  // Homologação focal de Holerites pela rota real, totalmente simulada.
+  await page.locator("#botp .bt").getByRole("button",{name:"Holerites",exact:true}).click();
+  let holN=0;
+  async function holTest(kind){
+    holKind=kind;await page.getByLabel("Competência do holerite").fill("2026-"+String(++holN).padStart(2,"0"));await page.getByText("Nenhuma conferência salva para esta competência.").waitFor(); await page.getByRole("button",{name:"Consultar",exact:true}).click();
+    const output=page.locator(".hol-output");
+    await output.getByText("4. Plantões x Sinapse",{exact:true}).waitFor({state:"visible"});
+    return output
+  }
+  function panel(o,n){return o.locator(".hol-box").filter({hasText:n})}
+  let ho=await holTest("legacy");
+  let vs=panel(ho,"2. Valores x Agenda"),sn=panel(ho,"4. Plantões x Sinapse");
+  assert.match(await vs.innerText(),/HC Campus[\s\S]*Não calculado[\s\S]*HC UE[\s\S]*Sertãozinho/);
+  assert.match(await sn.innerText(),/20,5 de 21,5 plantões/);
+  assert.match(await sn.innerText(),/HC UE[\s\S]*Não conferido/);
+  assert.equal(await sn.locator(".hol-tr").filter({hasText:"Total comparado"}).locator(".hol-good").count(),0);
+  assert.match(await ho.locator(".hol-head").innerText(),/Conferência incompleta/);
+  for(const kind of ["modern","absent","different","malformed","duplicate","xss","full"]){
+    ho=await holTest(kind);vs=panel(ho,"2. Valores x Agenda");sn=panel(ho,"4. Plantões x Sinapse");
+    if(kind==="modern"){assert.match(await vs.innerText(),/21.000,00/);assert.match(await vs.innerText(),/2.000,00/)}
+    if(kind==="absent"){assert.match(await sn.innerText(),/Não conferido/);assert(!/Total comparado/.test(await sn.innerText()))}
+    if(kind==="different"){assert.match(await ho.locator(".hol-head").innerText(),/Diferenças detectadas/);assert.match(await sn.innerText(),/Diferença por instituição/)}
+    if(kind==="malformed"||kind==="duplicate"){assert.match(await ho.locator(".hol-head").innerText(),/Conferência incompleta/)}
+    if(kind==="xss"){assert.equal(await page.evaluate(()=>window.pwned),undefined);assert.equal(await ho.locator("img").count(),0)}
+    if(kind==="full"){assert.match(await ho.locator(".hol-head").innerText(),/Sem divergências/)}
+  }
+  await page.locator("#botp .bt").getByRole("button",{name:"Conferência",exact:true}).click();
+  assert.match(await page.locator("#botp .bv").innerText(),/Nenhuma pendência (retornada|na cópia)/);
+  assert(!/✓/.test(await page.locator("#botp .bv").innerText()));
+  await page.locator("#botp .bt").getByRole("button",{name:"Status",exact:true}).click();
+  console.log("OK Holerites: casos legado, moderno, fonte ausente, divergência, parser inválido, repetição, XSS e cobertura integral.");
   // Saúde consulta apenas metadados locais; abrir ou recarregar não dispara fontes.
   const health=page.getByLabel("Estado das rotinas agendadas");
   await health.getByText("Salario",{exact:true}).waitFor({state:"visible"});

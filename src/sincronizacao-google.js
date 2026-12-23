@@ -129,7 +129,7 @@ if(tool==='bulk')return sharedRead("calendar",calendarRevision,[a.startTime,a.en
  await Promise.all(cs.map(async function(c){
   var items=[],tok=null,n=0,seen=new Set();
   do{
-   var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:2500,showDeleted:false,fields:'nextPageToken,items(id,status,summary,description,location,colorId,htmlLink,start,end)'};
+   var o={timeMin:a.startTime+'-03:00',timeMax:a.endTime+'-03:00',singleEvents:true,orderBy:'startTime',maxResults:2500,showDeleted:false,fields:'nextPageToken,items(id,status,summary,description,location,colorId,htmlLink,start,end,iCalUID,updated)'};
    if(tok)o.pageToken=tok;
    var r=await gf(cu(c[1])+'?'+qs(o));
    if(!r||typeof r!=="object"||Array.isArray(r)||

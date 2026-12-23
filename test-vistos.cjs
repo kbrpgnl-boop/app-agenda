@@ -28,18 +28,25 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),"ambos");
  key="other";ctx.vistosBusca();await wait();assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),null);
  assert.ok(s.includes('function P(){FXV();if(window.__sn)window.__sn();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();'));
- // Exercita o renderizador de verdade com estados confirmados, divergentes e pendentes.
- function el(cls,txt=""){return {cls,textContent:txt,children:[],dataset:{},style:{},attrs:{},classList:{add(x){this.last=x}},appendChild(x){this.children.push(x)},setAttribute(k,v){this.attrs[k]=v}}}
+ // O estado fica na observação, não na prévia do mês.
+ function el(cls,txt=""){return {cls,textContent:txt,children:[],dataset:{},style:{},attrs:{},classList:{add(x){this.last=x}},appendChild(x){this.children.push(x)},setAttribute(k,v){this.attrs[k]=v},querySelector(q){return this.children.find(x=>"."+x.cls===q)}}}
  ctx.h=(_tag,cls,txt)=>el(cls,txt);ctx.k=()=> "MT HC P3";ctx.S=()=>"#e53935";
  ctx.c=()=>new Date("2026-12-21T00:00:00Z");ctx.O=()=>({loc:"HC",text:"MT · HC · P3"});
  vm.runInContext(s.slice(s.indexOf('function MChip('),s.indexOf('function fitMonthShift(')),ctx);
- for(const [status,expected] of [["escala","✓"],["ambos","✓✓"],["diverge","⚠"],[null,""]]){
-  ctx.vistoStatus=()=>status;
-  const chip=ctx.MChip({x:"P3"},"2026-12-21"), mark=chip.children.find(x=>x.cls==="month-visto");
-  assert.equal(mark?.textContent||"",expected);
-  if(mark){assert.equal(mark.attrs["aria-hidden"],"true");assert.equal(mark.dataset.status,status);assert.ok(chip.attrs["aria-label"])}
+ const e={...event,x:"P3",id:"m:fixture"};
+ events=[e];ctx.C=id=>id==="ovs"?{classList:{contains:q=>q==="on"}}:null;
+ for(const [status,expected] of [["escala","✓ Planilha conferida"],["ambos","✓✓ Planilha e Sinapse conferidos"],["diverge","⚠ Divergência na conferência"],[null,""]]){
+  ctx.vistoStatus=()=>status;ctx.vistosDetalhes=[];
+  const chip=ctx.MChip(e,e.d);
+  assert.equal(chip.children.find(x=>x.cls==="month-visto"),undefined);
   assert.equal(chip.children[0].textContent,"MT HC P3");
+  const card=el("card");const obs=el("ds","P3");card.appendChild(obs);
+  ctx.vistosObservacao(e,card);ctx.vistosAtualizarDetalhes();
+  const mark=obs.children[0]; assert.equal(mark.textContent,expected?" · "+expected:"");assert.equal(mark.hidden,!expected);
+  assert.equal(obs.textContent,"P3");
+  events=[{...e,x:"P4"}];ctx.vistosAtualizarDetalhes();assert.equal(mark.textContent,"");assert.equal(mark.hidden,true);events=[e];
  }
+ ctx.vistosDetalhes=[];
  let removed=0;ctx.C=id=>id==="vistos-hora"?{remove(){removed++}}:null;
  ctx.vistosMarcaTempo();assert.equal(removed,1);
  ctx.C=()=>null;ctx.vistosMarcaTempo();assert.equal(removed,1);

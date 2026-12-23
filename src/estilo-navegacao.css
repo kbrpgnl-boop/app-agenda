@@ -10,7 +10,7 @@
 .hol-pair{display:flex;justify-content:space-between;gap:8px;margin:4px 0}
 .hol-pair strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .hol-check+.hol-check{border-top:1px solid var(--line,#9995);margin-top:10px;padding-top:10px}
-.hol-table{font-size:13px}.hol-tr{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr)) minmax(28px,.65fr);gap:4px;align-items:center;border-top:1px solid var(--line,#9995);padding:6px 0;text-align:center}.hol-tr span:first-child{text-align:left}.hol-tr .hol-good,.hol-tr .hol-bad{margin:0}.hol-th{font-size:11px;font-weight:600;color:var(--mut,#706f75);border:0}
+.hol-table{font-size:13px}.hol-tr{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr)) minmax(28px,.65fr);gap:4px;align-items:center;border-top:1px solid var(--line,#9995);padding:6px 0;text-align:center}.hol-tr span:first-child{text-align:left}.hol-tr span{min-width:0;overflow-wrap:anywhere}.hol-tr .hol-neutral{font-size:11px;margin:0}.hol-tr .hol-good,.hol-tr .hol-bad{margin:0}.hol-th{font-size:11px;font-weight:600;color:var(--mut,#706f75);border:0}
 .hol-details{margin:12px 0;color:inherit;font-size:13px}.hol-details summary{font-weight:650;margin-bottom:6px}.hol-details div{margin:5px 0}
 
 

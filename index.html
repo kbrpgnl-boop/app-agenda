@@ -156,7 +156,20 @@ body:has(#botp.on) #google-auth{display:none!important}
 #toast{bottom:calc(92px + env(safe-area-inset-bottom))}body #botp{bottom:calc(70px + env(safe-area-inset-bottom))}</style> <nav id="nav" aria-label="Navegação"><button data-p="ag" aria-label="Agenda" title="Agenda"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button><button data-p="fx" aria-label="Escala fixa" title="Escala fixa"><svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg></button><button data-p="sal" aria-label="Salário" title="Salário"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8m0 8v1.5"/></svg></button><button data-p="bot" aria-label="Bot do celular" title="Bot do celular"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3.5"/><path d="M12 8V5M9.5 13.2h.01M14.5 13.2h.01"/></svg></button><button data-p="aj" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></nav> <div id="toast" role="status"></div> <div class="ov" id="sr" style="z-index:30"> <div class="bar"><button class="ib" id="sc" aria-label="Fechar busca"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input id="si" type="search" placeholder="Buscar eventos" autocomplete="off"></div> <div class="res" id="sres"></div> </div> </div> <div class="ov" id="ovd"><div id="drawer" role="dialog" aria-modal="true"></div></div> <style>#ovd{position:fixed;width:min(1400px,96vw);margin:0 auto;z-index:100}</style> <style>.wst{display:none!important}</style><script type="application/json" id="snap">[]</script> <script>// Credenciais do bot: chave, servidor e identidade são lidos sempre juntos, em uma foto imutável.
 // Cada requisição usa uma única foto; a resposta só vai para caches se a foto ainda valer.
 (function(){
-var LOCAL="http://127.0.0.1:8765";
+var LOCAL="http://127.0.0.1:8765",V2="agenda-bot-v2";
+function v2Raw(){return localStorage.getItem(V2)}
+function v2(){
+ var raw=v2Raw();if(raw===null)return null;var a=JSON.parse(raw);
+ if(a.v!==2)throw Error("registro v2 inválido");if(a.disabled===true)return a;
+ if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a.base||"")||!a.pin||!a.spki||!Number.isSafeInteger(a.seq)||a.seq<1)throw Error("registro v2 inválido");
+ if(a.pendingNew===true){
+  if(a.key!==""||(!a.pendente&&!a.revogado)||a.pendente&&a.revogado)throw Error("journal novo inválido")
+ }else if(!/^[\w-]{20,200}$/.test(a.key||"")||!a.dev)throw Error("registro v2 inválido");
+ if(a.pendente&&(!/^[0-9a-f]{64}$/.test(a.pendente.key||"")||!/^[0-9a-f]{64}$/.test(a.pendente.h||"")||a.pendente.dev!==a.dev||!/^[0-9a-f]{32}$/.test(a.dev||"")&&a.pendingNew))throw Error("journal v2 inválido");
+ return a
+}
+function commitV2(raw,a){if(v2Raw()!==raw)return false;try{localStorage.setItem(V2,JSON.stringify(a))}catch(e){return false}return true}
+function limparLegado(){["bk","bu","dv","dn"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})}
 // Outra aba pode gravar entre duas leituras: só aceita quando duas passagens seguidas são iguais.
 function foto(campos){
  function passada(){return campos.map(function(k){return localStorage.getItem(k)||""})}
@@ -168,6 +181,7 @@ function nomePadrao(){var u=navigator.userAgent||"";return /Android/.test(u)?"An
 // null = não foi possível ler um conjunto coerente; key vazia = sem bot configurado.
 function atual(){
  try{
+  var a=v2();if(a)return Object.freeze(a.disabled||a.pendingNew?{key:"",base:LOCAL,dev:"",nome:nomePadrao()}:{key:a.key,base:a.base,dev:a.dev,nome:a.nome||nomePadrao()});
   var f=foto(["bk","bu","dv","dn"]);
   if(f&&f[0]&&!f[2]){localStorage.setItem("dv",novaId());f=foto(["bk","bu","dv","dn"])}
   return f&&Object.freeze({key:f[0],base:f[1]||LOCAL,dev:f[2],nome:f[3]||nomePadrao()})
@@ -177,13 +191,72 @@ function atual(){
 function vale(c){var a=atual();return !!(a&&c&&a.key===c.key&&a.base===c.base&&a.dev===c.dev)}
 function cabecalhos(c){return {"X-Key":c.key,"Content-Type":"application/json","X-Dev":c.dev,"X-Nome":encodeURIComponent(c.nome)}}
 window.__bot_cred={LOCAL:LOCAL,foto:foto,novaId:novaId,atual:atual,vale:vale,cabecalhos:cabecalhos,
+ v2:v2,v2Raw:v2Raw,commitV2:commitV2,limparLegado:limparLegado,
  MUDOU:"A conexão do bot mudou. Feche e abra o app."};
 })();
+
+// Protótipo independente, sem rede, sem credenciais, não integrado à v43.
+// WebCrypto browser + Node. Chamador deve verificar pin físico e usar lock/commit atômico.
+(function(root){
+"use strict";
+const b64u=b=>{let s="";for(const n of new Uint8Array(b))s+=String.fromCharCode(n);return btoa(s).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")};
+function unb64u(s,n){
+ if(typeof s!=="string"||!s.match(/^[A-Za-z0-9_-]+$/)||s.length>2048)throw Error("base64url inválido");
+ let b=Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),x=>x.charCodeAt(0));
+ if(b64u(b)!==s||(n&&b.length!==n))throw Error("codificação não canônica");
+ return b
+}
+const bytes=x=>new TextEncoder().encode(JSON.stringify(x));
+const hex=(x,n)=>typeof x==="string"&&x.length===n&&/^[0-9a-f]+$/.test(x);
+const pinFormato=p=>{try{return unb64u(p,32).length===32}catch(e){return false}};
+const baseValida=b=>typeof b==="string"&&/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/.test(b);
+const siteValido=s=>typeof s==="string"&&/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/.test(s);
+const inteiro=x=>Number.isSafeInteger(x)&&x>=0;
+async function importaFixada(spki,pin){
+ if(!pinFormato(pin))throw Error("pin inválido");
+ const raw=unb64u(spki);let real=b64u(await crypto.subtle.digest("SHA-256",raw));
+ if(real!==pin)throw Error("chave diverge da impressão física");
+ return crypto.subtle.importKey("spki",raw,{name:"ECDSA",namedCurve:"P-256"},false,["verify"])
+}
+async function verificaChave(chave,assinatura,campos){
+ try{return await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},chave,unb64u(assinatura,64),bytes(campos))}catch(e){return false}
+}
+// expectedSite e pinnedState são contexto local, não extraídos da URL. now em segundos.
+async function anuncio(a,state,expectedSite,now){
+ try{
+  if(!state||!siteValido(expectedSite)||!baseValida(a.base)||a.site!==expectedSite||a.pin!==state.pin||
+  !inteiro(a.seq)||!inteiro(state.seq)||a.seq<=state.seq||!inteiro(a.issued)||!inteiro(a.expires)||!inteiro(now)||
+  a.issued>now+10||a.expires<=now||a.expires<=a.issued||a.expires-a.issued>3600)return null;
+  let chave=await importaFixada(state.spki,state.pin);
+  if(!await verificaChave(chave,a.sig,["escalacel-tunel-v2",expectedSite,a.base,a.seq,a.issued,a.expires,state.pin]))return null;
+  return Object.freeze({pin:state.pin,spki:state.spki,base:a.base,seq:a.seq})
+ }catch(e){return null}
+}
+async function concessao(resp,pedido,estado,expectedSite,now){
+ try{
+  if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
+    !hex(pedido.dev,32)||!hex(pedido.h,64)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(pedido.expiry)||pedido.expiry<=now||
+    pedido.expiry>now+310||resp.status!=="aprovado"||resp.nonce!==pedido.nonce||resp.expiry!==pedido.expiry||pedido.consumido)return false;
+  let chave=await importaFixada(estado.spki,estado.pin);
+  return await verificaChave(chave,resp.sig,["esc-pair-v2",expectedSite,pedido.base,pedido.dev,pedido.h,pedido.nonce,pedido.expiry,"aprovado"])
+ }catch(e){return false}
+}
+async function revogacao(resp,pedido,estado,expectedSite,now){
+ try{
+  if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
+   !hex(pedido.dev,32)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(resp.expiry)||resp.expiry<=now||resp.expiry>now+310||
+   resp.status!=="revogado"||resp.dev!==pedido.dev||resp.nonce!==pedido.nonce)return false;
+  let chave=await importaFixada(estado.spki,estado.pin);
+  return await verificaChave(chave,resp.sig,["esc-revoke-v2",expectedSite,pedido.base,pedido.dev,pedido.nonce,resp.expiry,"revogado"])
+ }catch(e){return false}
+}
+root.PairV2=Object.freeze({importaFixada,anuncio,concessao,revogacao,b64u});
+})(typeof window!=="undefined"?window:globalThis);
 
 // Links de configuração (#k: chave, #u: servidor, #g:/#s: planilhas).
 // Um link é só um pedido: nada é gravado nem enviado antes da confirmação na tela.
 (function(){
-var CRED=window.__bot_cred,LOCAL=CRED.LOCAL,CAMPOS=["bk","bu","dv","dn","gid","sid"],aberto=null;
+var CRED=window.__bot_cred,LOCAL=CRED.LOCAL,CAMPOS=["bk","bu","dv","dn","gid","sid"],aberto=null,geracao=0;
 // null = não é link de configuração; {erro} = recusado inteiro; senão, os campos pedidos.
 function analisar(hash){
  var partes=String(hash||"").replace(/^#/,"").split("&").filter(function(p){return /^[kugs]:/.test(p)});
@@ -200,6 +273,7 @@ function plano(r){
  var f=CRED.foto(CAMPOS);if(!f)return {erro:"A configuração está sendo alterada em outra aba."};
  var a={};CAMPOS.forEach(function(k,i){a[k]=f[i]});
  var p={antes:a,bk:a.bk,base:a.bu||LOCAL};
+ var raw=CRED.v2Raw();p.rawV2AtPlan=raw;if(raw!==null){try{var v=CRED.v2();if(r.u==="off"){if(v.pendente)return {erro:"Há um pareamento pendente. Retome ou revogue-o no Termux antes de apagar a configuração."};if(v.disabled)return null;return {antes:a,base:v.base,desligar:true,rawV2:raw,rawV2AtPlan:raw}}if(r.k||r.u)return {erro:"Aparelho já migrado. Use somente link assinado v2 (ou saia e apague os dados locais)."}}catch(e){return {erro:"Registro de segurança inválido; não usarei a conexão anterior."}}}
  if(r.u==="off"){if(!a.bk&&!a.bu)return null;p.desligar=true;return p}
  var alvo=r.u?"https://"+r.u:p.base;
  // O Escalacel sempre manda o endereço junto com a chave. Sem ela, a chave salva iria para outro servidor.
@@ -217,6 +291,7 @@ function por(k,v){if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)
 function gravar(p){
  var antes=CRED.foto(CAMPOS),mexeNaChave=p.chave||p.desligar,copias=[];
  if(!antes)return false;
+ if(p.rawV2!==undefined){if(!CRED.commitV2(p.rawV2,{v:2,disabled:true}))return false;CRED.limparLegado();return true}
  try{
   if(mexeNaChave)por("bk","");
   // Outro bot: recebe uma identificação nova, gravada antes do endereço dele.
@@ -270,13 +345,13 @@ function avisoDe(p){
 }
 function criar(tag,texto,css){var e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(css)e.style.cssText=css;return e}
 // acao ausente = apenas aviso. O padrão (foco, Esc, Voltar) é sempre cancelar.
-function mostrar(titulo,itens,texto,rotulo,acao){
+function mostrar(titulo,itens,texto,rotulo,acao,extra){
  if(aberto)aberto.remove();
  var d=aberto=criar("dialog",null,"box-sizing:border-box;width:min(92vw,420px);max-height:86vh;overflow:auto;padding:18px;border:0;border-radius:18px;background:var(--sheet,#fff);color:var(--fg,#111);font:15px/1.4 system-ui,sans-serif");
  d.id="link-config";d.setAttribute("aria-labelledby","link-config-t");
  var t=criar("h2",titulo,"margin:0 0 12px;font-size:18px");t.id="link-config-t";d.appendChild(t);
  itens.forEach(function(x){var l=criar("div",null,"margin:0 0 9px;overflow-wrap:anywhere");l.appendChild(criar("div",x[0],"font-size:12px;color:var(--mut,#666)"));l.appendChild(criar("b",x[1]));d.appendChild(l)});
- d.appendChild(criar("p",texto,"margin:12px 0 0"));
+ d.appendChild(criar("p",texto,"margin:12px 0 0"));if(extra)d.appendChild(extra);
  var css="flex:1;min-height:46px;border:0;border-radius:12px;font:600 15px system-ui,sans-serif;",bt=criar("div",null,"display:flex;gap:10px;margin-top:16px");
  function fechar(){if(aberto===d)aberto=null;d.remove()}
  var nao=criar("button",acao?"Cancelar":"Entendi",css+"background:var(--chip,#eee);color:inherit");nao.onclick=fechar;nao.autofocus=true;bt.appendChild(nao);
@@ -287,27 +362,246 @@ function mostrar(titulo,itens,texto,rotulo,acao){
  nao.focus({preventScroll:true});d.scrollTop=0   // em tela pequena, o servidor aparece antes dos botões
 }
 function recusar(m){mostrar("Link recusado",[],m+" Nada foi alterado neste aparelho. Peça um link novo ao seu bot no Telegram.")}
-function propor(r){
+function propor(r,g){
+ if(g!==geracao)return;
  var p=plano(r);if(!p)return;
  if(p.erro)return recusar(p.erro);
  mostrar(p.desligar?"Desconectar o bot?":"Um link quer mudar a configuração",linhas(p),avisoDe(p),p.desligar?"Desconectar":"Confirmar mudança",function(){
   // Serializa confirmação e gravação entre abas. Sem esse recurso, não troca credenciais.
   if(!navigator.locks||!navigator.locks.request)return recusar("Este navegador não permite uma alteração segura. Atualize-o.");
   navigator.locks.request("agenda-config-bot",function(){
+   if(g!==geracao)return;
    // Revalida DENTRO da trava; outra aba pode ter confirmado enquanto esta aguardava.
    var f=CRED.foto(CAMPOS);
-   if(!f||CAMPOS.some(function(k,i){return k!=="dv"&&k!=="dn"&&f[i]!==p.antes[k]}))return propor(r);
+   if(CRED.v2Raw()!==p.rawV2AtPlan||!f||CAMPOS.some(function(k,i){return k!=="dv"&&k!=="dn"&&f[i]!==p.antes[k]}))return propor(r,g);
    if(!gravar(p))return recusar("Não consegui salvar a configuração.");
    location.reload()
   }).catch(function(){recusar("Não consegui salvar a configuração.")})
  })
 }
+// Rotas assinadas v2. Não se usa o HMAC R2, nem chave no fragmento.
+function lerV2(hash){
+ var a=String(hash||"").replace(/^#/,"").split("&");
+ if(!a.some(function(x){return /^(v|a):/.test(x)}))return null;
+ var r={};for(var x of a){var c=x.slice(0,2),v=x.slice(2);if(!["v:","u:","a:"].includes(c)||r[c]!==undefined)return {erro:"Link v2 inválido."};r[c]=v}
+ if(r["v:"]!=="2"||!r["u:"]||!r["a:"]||!/^[-a-z0-9]+\.trycloudflare\.com$/.test(r["u:"])||!/^[-_A-Za-z0-9]{1,2048}$/.test(r["a:"]))return {erro:"Link v2 inválido."};
+ try{var decoded=atob(r["a:"].replace(/-/g,"+").replace(/_/g,"/"));if(PairV2.b64u(Uint8Array.from(decoded,function(c){return c.charCodeAt(0)}))!==r["a:"])throw Error();
+  var j=JSON.parse(decoded);if(!j||j.base!=="https://"+r["u:"]||j.site!==location.origin||Object.keys(j).sort().join(",")!=="base,expires,issued,pin,seq,sig,site")throw Error();return {anuncio:j}
+ }catch(e){return {erro:"Anúncio assinado inválido."}}
+}
+function segredoHex(n){return Array.from(crypto.getRandomValues(new Uint8Array(n)),function(x){return x.toString(16).padStart(2,"0")}).join("")}
+async function shaHex(s){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function tempo(){return Math.floor(Date.now()/1000)}
+function ativo(g){return g===geracao}
+function confirmarLock(g,fn){if(!navigator.locks||!navigator.locks.request)return recusar("Este navegador não suporta a trava de segurança.");
+ navigator.locks.request("agenda-config-bot",async function(){if(ativo(g))await fn()}).catch(function(){if(ativo(g))recusar("Não consegui salvar a configuração.")})}
+function fotoIgual(a,b){return !!a&&!!b&&a.every(function(x,i){return x===b[i]})}
+function contexto(raw,antes,g){return ativo(g)&&CRED.v2Raw()===raw&&fotoIgual(antes,CRED.foto(CAMPOS))}
+async function requisitar(base,path,opts){
+ var r=await fetch(base+path,Object.assign({cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(12000)},opts||{}));
+ if(!r.ok)throw Error("Servidor recusou o pedido ("+r.status+").");
+ return await r.json()
+}
+async function comprovar(base,c){
+ var j=await requisitar(base,"/app/aparelhos",{headers:CRED.cabecalhos(c)});
+ return j&&Array.isArray(j.itens)&&j.itens.some(function(x){return x.id===c.dev&&x.eu===true&&x.bloqueado===false})
+}
+function registrarV2(a,raw,antes,g,cred,estado,pedido,grant){
+ confirmarLock(g,async function(){
+  if(!contexto(raw,antes,g))return recusar("A configuração mudou em outra aba.");
+  var reval=await PairV2.anuncio(a,estado,location.origin,tempo());if(!reval||!contexto(raw,antes,g))return recusar("Anúncio venceu ou foi substituído.");
+  if(pedido&&!await PairV2.concessao(grant,pedido,{...estado,base:reval.base},location.origin,tempo()))return recusar("A aprovação venceu.");
+  if(estado.pendente||estado.pendingNew){
+   if(!CRED.commitV2(raw,{...estado,base:reval.base,seq:reval.seq}))return fase2Erro("Não consegui salvar o novo endereço assinado.");
+   if(estado.pendente&&estado.pendente.confirmou)return fase2Confirmar(CRED.v2Raw(),g);
+   return mostrar("Endereço atualizado com segurança",[],"O pedido pendente foi preservado. Nenhuma credencial foi enviada ao novo endereço.","Retomar",function(){window.__parearRotacaoV2()})
+  }
+  // O único envio da chave antiga/nova ocorre APÓS pin físico ou pin já persistido, assinatura e confirmação.
+  // Confere acesso real antes de alterar a configuração. Falha de rede mantém tudo anterior.
+  var finalCred=cred,modo=pedido?"paired":estado.modo||"legacy";
+  try{
+   if(!await comprovar(reval.base,finalCred))throw Error("Aparelho ainda não autorizado.")
+  }catch(e){if(ativo(g))recusar("O servidor não confirmou seu aparelho. Nenhuma configuração foi salva. Se houver uma troca de chave pendente, retome em Aparelhos.");return}
+  if(!contexto(raw,antes,g)||a.expires<=tempo()||pedido&&pedido.expiry<=tempo())return recusar("Anúncio, aprovação ou configuração mudou.");
+  if(!CRED.commitV2(raw,{v:2,key:finalCred.key,dev:finalCred.dev,nome:finalCred.nome,base:reval.base,pin:reval.pin,spki:reval.spki,seq:reval.seq,modo:modo,pendente:null}))return recusar("Não consegui salvar; a configuração anterior continua válida.");
+  CRED.limparLegado();if(pedido){try{Object.keys(localStorage).filter(function(k){return /^(bc_|bot-job-|bx_)/.test(k)}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}location.reload()
+ })
+}
+async function selecionador(p,estado){
+ var z=["esc-pair-select-v2",p.site,p.base,p.dev,p.h,p.nonce,p.expiry,estado.pin],n=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(z)))),v=0n;
+ for(var i=0;i<8;i++)v=v*256n+BigInt(n[i]);return String(v%100000000n).padStart(8,"0")
+}
+function criarNovoJournal(raw,g,estado,antes){
+ confirmarLock(g,async function(){
+  if(!contexto(raw,antes,g))return recusar("A configuração mudou.");
+  var k=segredoHex(32),dev=segredoHex(16),h=await shaHex(k);
+  if(!contexto(raw,antes,g))return;
+  var c={v:2,pendingNew:true,modo:"novo-pendente",key:"",dev:dev,nome:/Android/.test(navigator.userAgent)?"Android":/iPhone|iPad/.test(navigator.userAgent)?"iPhone":"Computador",base:estado.base,pin:estado.pin,spki:estado.spki,seq:estado.seq,pendente:{key:k,h:h,dev:dev,base:estado.base,posted:false,confirmou:false,nonce:null,expiry:null}};
+  // Não é credencial ativa; atual() devolve key vazia até a concessão assinada e prova de acesso.
+  if(!CRED.commitV2(raw,c))return recusar("Não consegui guardar o journal do novo aparelho; nenhum pedido foi enviado.");
+  CRED.limparLegado();fase2Post(CRED.v2Raw(),g)
+ })
+}
+async function iniciarNovo(a,raw,antes,g,estado){
+ if(!contexto(raw,antes,g))return;
+ var n=await PairV2.anuncio(a,estado,location.origin,tempo());if(!n||!contexto(raw,antes,g))return recusar("Anúncio inválido ou vencido.");
+ criarNovoJournal(raw,g,n,antes)
+}
+async function abrirPin(a,raw,antes,g,cred){
+ if(!contexto(raw,antes,g))return;
+ try{
+  var j=await requisitar(a.base,"/app/chave-publica-v2");if(!contexto(raw,antes,g))return;
+  if(!j||j.v!==2||typeof j.spki!=="string"||typeof j.pin!=="string")return recusar("O servidor não oferece identidade v2.");
+  // O pin recebido da rede NÃO é confiança. Exigir impressão independente digitada do Termux.
+  var campo=criar("input",null,"display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border:1px solid #999;border-radius:12px");campo.id="pin-fisico-v2";campo.autocomplete="off";campo.spellcheck=false;campo.maxLength=43;campo.placeholder="Impressão (43 caracteres)";campo.setAttribute("aria-label","Impressão completa mostrada no Termux");
+  mostrar("Conferir identidade do bot",[["Servidor",nomeServidor(a.base)]],"No Termux físico, confira o mesmo endereço e a impressão digital do bot e digite os 43 caracteres completos abaixo. Não use impressão recebida pelo Telegram ou mostrada por página externa.","Verificar identidade",async function(){
+   if(!contexto(raw,antes,g))return;
+   var pin=campo.value.trim();if(pin!==j.pin||pin!==a.pin)return recusar("A impressão digitada não corresponde ao bot.");
+   try{await PairV2.importaFixada(j.spki,pin)}catch(e){return recusar("A chave pública não corresponde à impressão física.")}
+   var estado={pin:pin,spki:j.spki,base:a.base,seq:0};
+   if(!await PairV2.anuncio(a,estado,location.origin,tempo())||!contexto(raw,antes,g))return recusar("Anúncio não autenticado ou vencido.");
+   mostrar("Identidade conferida",[["Servidor",nomeServidor(a.base)]],cred&&cred.key?"O aparelho será migrado preservando a chave e a identificação anteriores.":"Abra a janela de pareamento no Termux do bot verdadeiro e toque em Iniciar.","Continuar",function(){
+    if(cred&&cred.key)return registrarV2(a,raw,antes,g,cred,estado);
+    iniciarNovo(a,raw,antes,g,estado)
+   })
+  },campo)
+ }catch(e){if(ativo(g))recusar("Não consegui obter a identidade v2. A configuração atual foi preservada.")}
+}
+async function proporV2(r,g){
+ if(!window.crypto||!crypto.subtle||!navigator.locks||!navigator.locks.request)return recusar("Este navegador não oferece os recursos de segurança.");
+ var a=r.anuncio,raw,estado,antes=CRED.foto(CAMPOS),cred=CRED.atual();
+ try{raw=CRED.v2Raw();estado=CRED.v2()}catch(e){return recusar("Registro de segurança inválido; não vou usar o registro anterior.")}
+ if(!antes||!contexto(raw,antes,g)||!cred)return recusar("A configuração está sendo alterada em outra aba.");
+ if(estado&&estado.disabled)return recusar("A conexão v2 foi desligada. Saia e apague os dados locais para iniciar novo pareamento.");
+ if(estado){
+  var n=await PairV2.anuncio(a,estado,location.origin,tempo());if(!ativo(g))return;
+  if(!n)return recusar("Assinatura desconhecida, anúncio repetido ou vencido.");
+  var extra=null,check=null;
+  if(estado.pendente&&!estado.pendente.confirmou){extra=criar("label",null,"display:block;margin-top:12px");check=criar("input");check.type="checkbox";check.id="v2-recuperar-troca";extra.appendChild(check);extra.appendChild(criar("span"," Já autorizei a chave individual no Termux físico. Recuperar essa chave também."));}
+  return mostrar("Novo endereço assinado",[["Anterior",nomeServidor(estado.base)],["Novo",nomeServidor(n.base)]],"O app conferiu a assinatura localmente. Nenhuma chave foi enviada ao endereço novo."+(estado.pendente&&estado.pendente.confirmou?" Uma autorização pendente já confirmada poderá ser recuperada com nova prova assinada do bot.":""),"Confirmar mudança",function(){
+   if(check&&check.checked){confirmarLock(g,function(){if(!contexto(raw,antes,g))return recusar("A configuração mudou.");var e={...estado,pendente:{...estado.pendente,confirmou:true}};if(!CRED.commitV2(raw,e))return recusar("Não consegui registrar a recuperação.");registrarV2(a,CRED.v2Raw(),antes,g,cred,e)})}
+   else registrarV2(a,raw,antes,g,cred,estado)
+  },extra)
+ }
+ // Nenhum pin ainda. Somente consultar chave pública, jamais enviar credenciais antes da prova física.
+ mostrar("Configurar conexão segura",[["Servidor",nomeServidor(a.base)]],"Para continuar, tenha acesso ao Termux físico do bot. Primeiro consulte a identidade pública, depois compare-a com a impressão completa exibida no Termux.","Conferir identidade",function(){abrirPin(a,raw,antes,g,cred)})
+}
+// Fase 2: credencial individual do mesmo aparelho, journal durável antes de POST.
+// Se o servidor aprovou e a gravação final falhar, o segredo pendente sobrevive para retomada.
+// A chave comum dos outros aparelhos não é modificada por esta operação.
+function fase2Estado(raw,g){if(!ativo(g)||CRED.v2Raw()!==raw)return null;try{var a=CRED.v2();return a&&!a.disabled&&a.pendente?a:null}catch(e){return null}}
+function fase2Par(a){var p=a.pendente;return {site:location.origin,base:p.base,dev:p.dev,h:p.h,nonce:p.nonce,expiry:p.expiry}}
+function fase2Erro(m){mostrar("Pareamento pendente",[],m+" A chave individual pendente foi preservada para retomar em Aparelhos. A credencial ativa não foi substituída.")}
+function fase2Commit(raw,a,g){return ativo(g)&&CRED.commitV2(raw,a)}
+function fase2Final(raw,g,semGrant){
+ confirmarLock(g,async function(){
+  var a=fase2Estado(raw,g);if(!a)return fase2Erro("A configuração mudou.");
+  var p=a.pendente,pr=p.prova;
+  if(!p.confirmou||!pr||pr.base!==a.base||!await PairV2.concessao(pr.grant,{site:location.origin,base:a.base,dev:p.dev,h:p.h,nonce:pr.nonce,expiry:pr.expiry},a,location.origin,tempo()))return fase2Confirmar(raw,g);
+  var c={key:p.key,dev:p.dev,nome:a.nome};
+  try{if(!await comprovar(a.base,c))throw Error("não autorizado")}catch(e){
+   if(!ativo(g))return;
+   // Não apaga segredo: pode ser indisponibilidade ou servidor ainda não autorizado.
+   return mostrar("Troca individual ainda não confirmada",[["Servidor",nomeServidor(a.base)]],"O registro local permanece na configuração. Abra nova janela no Termux e, se o pedido ainda não foi aprovado, solicite novamente usando a mesma chave pendente.","Tentar novamente",function(){fase2Post(raw,g)})
+  }
+  if(!fase2Estado(raw,g))return fase2Erro("A configuração mudou.");
+  if(pr.expiry<=tempo())return fase2Confirmar(raw,g);
+  if(!fase2Commit(raw,{...a,key:p.key,modo:"paired",pendingNew:false,revogado:false,pendente:null},g))return fase2Erro("O servidor reconheceu a chave nova, mas não consegui concluir a gravação local.");
+  if(a.pendingNew){try{Object.keys(localStorage).filter(function(k){return /^(bc_|bot-job-|bx_)/.test(k)}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}location.reload()
+ })
+}
+function fase2Confirmar(raw,g){
+ var a=fase2Estado(raw,g);if(!a)return fase2Erro("A configuração mudou.");
+ mostrar("Recuperar a chave individual",[["Servidor fixado",nomeServidor(a.base)]],"Se você já aprovou este aparelho no Termux, toque em Recuperar. O app pedirá primeiro uma nova prova assinada da aprovação à identidade fixada. Nenhum segredo será enviado antes dessa prova.","Recuperar",function(){
+  confirmarLock(g,async function(){var atual=fase2Estado(raw,g);if(!atual)return fase2Erro("A configuração mudou.");
+   var p=atual.pendente,nonce=segredoHex(16),r;
+   try{r=await requisitar(atual.base,"/app/recuperar-v2",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dev:p.dev,h:p.h,nonce:nonce})})}catch(e){}
+   if(!fase2Estado(raw,g))return fase2Erro("A configuração mudou.");
+   if(!r||!await PairV2.concessao(r,{site:location.origin,base:atual.base,dev:p.dev,h:p.h,nonce:nonce,expiry:r.expiry},atual,location.origin,tempo()))
+    return mostrar("Aprovação ainda não comprovada",[],"Não há prova assinada de autorização para a chave pendente. O segredo foi preservado e não foi enviado. Abra nova janela no Termux para repetir o pedido com a mesma chave.","Tentar novamente",function(){fase2Post(raw,g)});
+   if(!fase2Estado(raw,g))return fase2Erro("A configuração mudou.");
+   if(!fase2Commit(raw,{...atual,pendente:{...p,confirmou:true,prova:{base:atual.base,nonce:nonce,expiry:r.expiry,grant:r}}},g))return fase2Erro("Não consegui registrar a aprovação assinada.");
+   fase2Final(CRED.v2Raw(),g,true)
+  })
+ })
+}
+async function fase2Mostrar(raw,g,msg){
+ var a=fase2Estado(raw,g);if(!a)return fase2Erro("A configuração mudou.");
+ var p=fase2Par(a);
+ if(p.base!==a.base||!/^[0-9a-f]{32}$/.test(p.nonce||"")||!Number.isSafeInteger(p.expiry)||p.expiry<=tempo())return fase2Confirmar(raw,g);
+ var codigo=await selecionador(p,a);if(!fase2Estado(raw,g))return;
+ mostrar(a.pendingNew?"Autorizar este aparelho no Termux":"Trocar para chave individual",[["Código do aparelho",codigo.slice(0,4)+" "+codigo.slice(4)],["Servidor",nomeServidor(a.base)]],(msg||"")+"Digite o código no Termux, autorize este aparelho e depois confira a aprovação. A chave pendente já está protegida contra perda por recarga.","Conferir aprovação",async function(){
+  var atual=fase2Estado(raw,g);if(!atual)return fase2Erro("A configuração mudou.");
+  if(p.expiry<=tempo())return fase2Confirmar(raw,g);
+  try{
+   var j=await requisitar(p.base,"/app/pareamento-v2?dev="+p.dev+"&nonce="+p.nonce);
+   if(!fase2Estado(raw,g))return;
+   if(!await PairV2.concessao(j,p,atual,location.origin,tempo()))return fase2Mostrar(raw,g,"A aprovação assinada ainda não foi confirmada. ");
+   confirmarLock(g,function(){var a=fase2Estado(raw,g);if(!a||p.expiry<=tempo())return fase2Erro("A aprovação venceu.");
+    if(!fase2Commit(raw,{...a,pendente:{...a.pendente,confirmou:true,prova:{base:p.base,nonce:p.nonce,expiry:p.expiry,grant:j}}},g))return fase2Erro("Não consegui registrar a aprovação.");
+    fase2Final(CRED.v2Raw(),g,false)
+   })
+  }catch(e){if(ativo(g))fase2Mostrar(raw,g,"Não consegui conferir a aprovação. ")}
+ })
+}
+function fase2Post(raw,g){
+ confirmarLock(g,async function(){
+  var a=fase2Estado(raw,g);if(!a)return fase2Erro("A configuração mudou.");
+  // Journal já persistido. Marca tentativa antes do POST; repetição usa o mesmo dev/hash.
+  var pend={...a.pendente,base:a.base,posted:true};
+  if(!fase2Commit(raw,{...a,pendente:pend},g))return fase2Erro("Não consegui registrar a tentativa local. Nenhum pedido foi enviado.");
+  var salvo=CRED.v2Raw();
+  try{
+   var j=await requisitar(a.base,"/app/parear-v2",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dev:pend.dev,h:pend.h,nome:a.nome})});
+   if(!/^[0-9a-f]{32}$/.test(j.nonce||"")||!Number.isSafeInteger(j.expiry)||j.expiry<=tempo()||j.expiry>tempo()+310)throw Error("pedido inválido");
+   var z=fase2Estado(salvo,g);if(!z)return fase2Erro("A configuração mudou.");
+   if(!fase2Commit(salvo,{...z,pendente:{...pend,nonce:j.nonce,expiry:j.expiry}},g))return fase2Erro("Pedido enviado, mas não consegui guardar a resposta. Retome para consultar a mesma chave.");
+   fase2Mostrar(CRED.v2Raw(),g,"")
+  }catch(e){if(ativo(g))fase2Erro("Não consegui iniciar o pedido. Abra a janela no Termux e retome.")}
+ })
+}
+window.__parearRotacaoV2=function(){
+ var g=++geracao;if(aberto){aberto.remove();aberto=null}
+ var raw,a;try{raw=CRED.v2Raw();a=CRED.v2()}catch(e){return recusar("Registro de segurança inválido.")}
+ if(!a||a.disabled)return recusar("Primeiro migre a identidade para v2.");
+ if(a.pendingNew&&a.revogado&&!a.pendente)return mostrar("Iniciar novo pareamento?",[],"A revogação assinada foi confirmada. Abra uma janela no Termux para criar outro identificador.","Iniciar",function(){criarNovoJournal(raw,g,a,CRED.foto(CAMPOS))});
+ if(a.modo==="paired"&&!a.pendente)return recusar("Este aparelho já usa chave individual.");
+ if(a.pendente){if(a.pendente.nonce&&a.pendente.expiry>tempo()&&a.pendente.base===a.base)return fase2Mostrar(raw,g,"");
+  if(a.pendente.posted)return fase2Confirmar(raw,g);
+  return mostrar("Retomar troca individual",[],"Abra a janela de pareamento no Termux. A chave pendente já está salva, nenhum outro aparelho será alterado.","Iniciar",function(){fase2Post(raw,g)})}
+ mostrar("Criar chave individual para este aparelho?",[["Servidor fixado",nomeServidor(a.base)]],"Abra uma janela de pareamento no Termux. Os demais aparelhos continuarão usando a chave anterior até suas próprias migrações. A chave individual é salva localmente antes do pedido.","Iniciar",function(){
+  confirmarLock(g,async function(){
+   if(CRED.v2Raw()!==raw)return recusar("A configuração mudou.");
+   var k=segredoHex(32),h=await shaHex(k);if(!ativo(g)||CRED.v2Raw()!==raw)return;
+   if(!fase2Commit(raw,{...a,pendente:{key:k,h:h,dev:a.dev,base:a.base,posted:false,confirmou:false,nonce:null,expiry:null}},g))return recusar("Não consegui guardar o journal da troca; nenhum pedido foi enviado.");
+   fase2Post(CRED.v2Raw(),g)
+  })
+ })
+};
+// Somente uma revogação local explícita, comprovada pelo servidor pinado, permite abandonar ID/segredo pendente.
+window.__descartarPareamentoV2=function(){
+ var g=++geracao;if(aberto){aberto.remove();aberto=null}
+ var raw,a;try{raw=CRED.v2Raw();a=CRED.v2()}catch(e){return recusar("Registro de segurança inválido.")}
+ if(!a||!a.pendente)return recusar("Não há pedido pendente.");
+ mostrar("Revogação local exigida",[["Identificador a revogar no Termux",a.dev]],"No Termux do bot verdadeiro, revogue explicitamente esse identificador. Depois confira a revogação assinada. Até lá, o segredo pendente não será apagado e outro identificador não será criado.","Conferir revogação",function(){
+  confirmarLock(g,async function(){
+   var z=fase2Estado(raw,g);if(!z)return fase2Erro("A configuração mudou.");
+   var nonce=segredoHex(16),r;try{r=await requisitar(z.base,"/app/revogacao-v2?dev="+z.dev+"&nonce="+nonce)}catch(e){}
+   if(!fase2Estado(raw,g))return;
+   if(!r||!await PairV2.revogacao(r,{site:location.origin,base:z.base,dev:z.dev,nonce:nonce},z,location.origin,tempo()))return fase2Erro("O bot não comprovou a revogação.");
+   // Tombstone já é durável no servidor. Só agora o app pode descartar os segredos.
+   if(!fase2Estado(raw,g)||!fase2Commit(raw,{v:2,key:"",pendingNew:true,modo:"novo-pendente",dev:"",nome:z.nome,base:z.base,pin:z.pin,spki:z.spki,seq:z.seq,revogado:true,pendente:null},g))return fase2Erro("Não consegui registrar a revogação.");
+   mostrar("Revogação comprovada",[],"O antigo identificador não será mais utilizado. Pode iniciar um novo pareamento.","Iniciar novo",function(){window.__parearRotacaoV2()})
+  })
+ })
+};
 function receber(){
  try{
-  var r=analisar(location.hash);if(!r)return;
+  var novo=lerV2(location.hash),r=novo||analisar(location.hash);if(!r)return;
   // Tira a chave da barra de endereço e do histórico, mesmo se a pessoa cancelar.
   history.replaceState(null,"",location.pathname);
-  if(r.erro)recusar(r.erro);else propor(r)
+  var g=++geracao;if(aberto){aberto.remove();aberto=null}
+  if(r.erro)recusar(r.erro);else if(novo)proporV2(r,g);else propor(r,g)
  }catch(e){}
 }
 receber();window.addEventListener("hashchange",receber);
@@ -316,7 +610,7 @@ receber();window.addEventListener("hashchange",receber);
 (function(){
 var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets';
 // links-configuracao.js já leu e retirou o fragmento antes de iniciar qualquer biblioteca externa.
-if(!/(^#|&)[kugs]:/.test(location.hash)){var gis=document.createElement("script");gis.src="https://accounts.google.com/gsi/client";gis.async=true;document.head.appendChild(gis)}
+if(!/(^#|&)[kugsva]:/.test(location.hash)){var gis=document.createElement("script");gis.src="https://accounts.google.com/gsi/client";gis.async=true;document.head.appendChild(gis)}
 var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false;
 window.__resetGoogleLocal=function(){tk=null;tx=0;finishGoogleAuth(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){if(e.key==="gt"&&!e.newValue||e.key===null){tk=null;tx=0;}if(e.key==="agenda-logout-epoch"&&e.newValue){tk=null;tx=0;location.replace(location.pathname)}});
@@ -801,9 +1095,9 @@ function de(){try{
  if(old&&old.at>l&&Date.now()-old.at<21600000&&Array.isArray(old.ev)&&calendarComparable(old.cov,old.ev)===calendarComparable(b.cov,ev)){b.copyAt=calendarStamp(old.at);return;}
  var at=Date.now();localStorage.setItem(oe,JSON.stringify({at:at,cov:b.cov,ev:ev}));b.copyAt=calendarStamp(at);
 }catch(e){}}
-function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
+function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!((window.__bot_cred.atual()||{}).key||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.23-43";
+var APPV="2026.12.23-44";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2047,6 +2341,7 @@ a.appendChild(h("div","sm","Automático usa o acesso do bot quando disponível. 
 a.appendChild(h("h3","","Privacidade neste aparelho"));
 var logout=h("button","btn","Sair e apagar dados deste aparelho");
 logout.onclick=function(){
+ try{var v=window.__bot_cred.v2();if(v&&v.pendente)return wm("Há um pareamento pendente. Revogue-o no Termux e confirme a revogação em Aparelhos antes de apagar.",1)}catch(e){return wm("Registro de segurança inválido: revogue o aparelho no Termux antes de apagar.",1)}
  var p=GPendingState();
  if(p.total||p.legacy||p.legacyUnknown)return wm("Há alterações não enviadas. Sincronize ou exporte antes de sair.",1);
  if(!confirm("Sair e apagar credenciais, cópias locais e configurações deste app? Os dados no Google e no Sinapse não serão excluídos."))return;
@@ -2497,13 +2792,17 @@ function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar con
  try{await fetch("http://localhost:8765/ping",{mode:"no-cors",redirect:"error"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
  add("fim do teste")}finally{b.disabled=false}}}
 async function rA(bd){
- bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
+ var migrado=false;try{var estado=window.__bot_cred.v2();migrado=!!(estado&&!estado.disabled)}catch(e){}
+ bd.appendChild(el("div","bm",migrado?"Aparelhos autorizados. Novos aparelhos exigem pareamento físico no Termux. Remover bloqueia o acesso pelo bot.":"Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram enquanto o bot ainda for legado. Remover bloqueia o acesso pelo bot."));
+ if(migrado&&(estado.modo!=="paired"||estado.pendente)){var migrar=el("button","bx",estado.pendingNew?(estado.revogado?"Iniciar novo pareamento":"Retomar pareamento deste aparelho"):(estado.pendente?"Retomar troca de chave individual":"Trocar para chave individual"));migrar.onclick=function(){if(window.__parearRotacaoV2)window.__parearRotacaoV2()};bd.appendChild(migrar)}
+ if(migrado&&estado.pendente){var descartar=el("button","bx","Descartar somente após revogar no Termux");descartar.onclick=function(){if(window.__descartarPareamentoV2)window.__descartarPareamentoV2()};bd.appendChild(descartar)}
+ if(migrado&&estado.pendingNew){bd.appendChild(el("div","bm","Este aparelho ainda não está conectado. A chave pendente só será ativada após comprovar a aprovação assinada."));return}
  var out=el("div");bd.appendChild(out);
- var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
+ var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(migrado){wm("A troca de chave deve ser realizada no Termux do bot.",1);return}if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
  function bt(txt,fn){var b=el("button","bx",txt);b.style.cssText="padding:9px;font-size:14px;margin:0;flex:1";b.onclick=fn;return b}
  async function post(o){await api("/app/aparelhos",{method:"POST",body:JSON.stringify(o)})}
  function aprovar(){
-  out.textContent="";var c=el("div","bc","");out.appendChild(c);
+  out.textContent="";if(migrado){out.appendChild(el("div","bm","Este aparelho não está autorizado. Faça novo pareamento físico no Termux e não use códigos do Telegram."));return}var c=el("div","bc","");out.appendChild(c);
   var titulo=el("div",null,"Autorizar este aparelho");titulo.style.fontWeight="700";c.appendChild(titulo);
   c.appendChild(el("div","bm","Solicite o código e confira a mensagem do seu bot no Telegram. Só você deve digitá-lo aqui."));
   var aviso=el("div","bm","");var pedir=el("button","bx","Solicitar código no Telegram");
@@ -2527,13 +2826,13 @@ async function rA(bd){
   j.itens.forEach(function(it){var d=new Date(it.visto*1000),c=el("div","bc",""),t1=el("div",null,it.nome+(it.eu?" (este aparelho)":"")+(it.bloqueado?" — REMOVIDO":""));t1.style.fontWeight="700";
    c.appendChild(t1);c.appendChild(el("div","bm",it.tipo+" · "+(it.via==="internet"?"internet":"rede local")+" · visto "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes())));
    var r=el("div");r.style.cssText="display:flex;gap:8px;margin-top:6px";
-   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{var c=botCred();await post({id:it.id,nome:n.trim()});if(it.eu&&botVale(c))localStorage.setItem("dn",n.trim().slice(0,40))}catch(e){wm(e.message,1)}load()}));
-   if(it.bloqueado)r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}));
+   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{var c=botCred();await post({id:it.id,nome:n.trim()});if(it.eu&&botVale(c)){if(migrado&&navigator.locks){await navigator.locks.request("agenda-config-bot",function(){var raw=window.__bot_cred.v2Raw(),a=window.__bot_cred.v2();if(a&&botVale(c))window.__bot_cred.commitV2(raw,{...a,nome:n.trim().slice(0,40)})})}else localStorage.setItem("dn",n.trim().slice(0,40))}}catch(e){wm(e.message,1)}load()}));
+   if(it.bloqueado){if(migrado)r.appendChild(bt("Reativar presencialmente",function(){wm("Aparelho removido: autorize um novo pareamento no Termux do bot. Não use código do Telegram nem tente liberar remotamente.",1)}));else r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}))}
    else if(!it.eu)r.appendChild(bt("Remover",async function(){if(!confirm("Remover "+it.nome+"? Ele perde o acesso pelo bot."))return;try{await post({id:it.id,bloqueado:true})}catch(e){wm(e.message,1)}load()}));
    c.appendChild(r);out.appendChild(c)})}catch(e){if(e.code==="aprovacao_necessaria"){tk.style.display="none";aprovar()}else out.appendChild(el("div","bm",e.message))}}
  load()}
 var HJ=null,HJt=0,hojeVisto=0;
-async function hojeCarrega(f){if(!localStorage.getItem("bk"))return;if(f||!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje",f?{force:1}:null);HJt=Date.now()}catch(e){HJ=null}}
+async function hojeCarrega(f){if(!(window.__bot_cred.atual()||{}).key)return;if(f||!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje",f?{force:1}:null);HJt=Date.now()}catch(e){HJ=null}}
  var b=P&&P.querySelector('.bt button[data-t="h"]');if(b)b.style.display=(HJ&&HJ.mostrar)?"":"none";
  if(HJ&&HJ.mostrar&&tab==="c"&&!hojeVisto){hojeVisto=1;tab="h";draw()}else if(tab==="h")draw()}
 function rH(bd){if(!HJ||!HJ.mostrar){var v=el("div","bv");v.appendChild(el("b",null,"–"));v.appendChild(el("span",null,"Sem escala do HC para hoje"));bd.appendChild(v);return}
@@ -2842,7 +3141,7 @@ window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();i
  var bt=document.createElement("button");bt.className="ib";bt.id="botdot";bt.setAttribute("aria-label","Estado do bot");
  var d=document.createElement("span");d.style.cssText="display:block;width:11px;height:11px;border-radius:50%;background:#9aa0a6";bt.appendChild(d);sy.parentNode.insertBefore(bt,sy);
  function cor(c,t){d.style.background=c;bt.title=t;bt.dataset.estado=c}
- async function chk(){if(!P||!P.classList.contains("on"))return;if(!localStorage.getItem("bk")){dailyCheckPaint(dailyCheckUnknown());cor("#9aa0a6","Sem chave do bot (usando login Google)");return}
+ async function chk(){if(!P||!P.classList.contains("on"))return;if(!(window.__bot_cred.atual()||{}).key){dailyCheckPaint(dailyCheckUnknown());cor("#9aa0a6","Sem chave do bot (usando login Google)");return}
   try{var s=await botHealthRequest(),p=s.processos||{};
    if(p.bot===false||p.servidor===false)cor("#d93025","Bot ou servidor parado");
    else if(p.tunel===false||(s.livre_mb!=null&&s.livre_mb<1500))cor("#f9ab00","Atenção: túnel parado ou pouco espaço");

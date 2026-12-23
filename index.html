@@ -117,7 +117,7 @@
 .hol-pair{display:flex;justify-content:space-between;gap:8px;margin:4px 0}
 .hol-pair strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .hol-check+.hol-check{border-top:1px solid var(--line,#9995);margin-top:10px;padding-top:10px}
-.hol-table{font-size:13px}.hol-tr{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr)) minmax(28px,.65fr);gap:4px;align-items:center;border-top:1px solid var(--line,#9995);padding:6px 0;text-align:center}.hol-tr span:first-child{text-align:left}.hol-tr .hol-good,.hol-tr .hol-bad{margin:0}.hol-th{font-size:11px;font-weight:600;color:var(--mut,#706f75);border:0}
+.hol-table{font-size:13px}.hol-tr{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr)) minmax(28px,.65fr);gap:4px;align-items:center;border-top:1px solid var(--line,#9995);padding:6px 0;text-align:center}.hol-tr span:first-child{text-align:left}.hol-tr span{min-width:0;overflow-wrap:anywhere}.hol-tr .hol-neutral{font-size:11px;margin:0}.hol-tr .hol-good,.hol-tr .hol-bad{margin:0}.hol-th{font-size:11px;font-weight:600;color:var(--mut,#706f75);border:0}
 .hol-details{margin:12px 0;color:inherit;font-size:13px}.hol-details summary{font-weight:650;margin-bottom:6px}.hol-details div{margin:5px 0}
 
 
@@ -224,9 +224,11 @@ function gravar(p){
   if(p.desligar)por("bu","");
   if(p.chave)por("bu",p.alvo===LOCAL?"":p.alvo);
   if(p.gid)por("gid",p.gid);if(p.sid)por("sid",p.sid);
-  if(p.novaIdentidade){
-   // Cópias e tarefas do bot anterior: guardadas na memória até a gravação terminar.
-   copias=Object.keys(localStorage).filter(function(k){return /^(bc_|bot-job-)/.test(k)}).map(function(k){return [k,localStorage.getItem(k)]});
+  if(p.novaIdentidade||mexeNaChave){
+   // Histórico financeiro é vinculado à chave, servidor e aparelho; limpa
+   // em toda troca/desconexão, restaurando somente se a transação falhar.
+   // Demais cópias e tarefas seguem a regra anterior de nova identidade.
+   copias=Object.keys(localStorage).filter(function(k){return /^agenda-holerite-v1:/.test(k)||p.novaIdentidade&&/^(bc_|bot-job-)/.test(k)}).map(function(k){return [k,localStorage.getItem(k)]});
    copias.forEach(function(c){localStorage.removeItem(c[0])})
   }
   if(p.chave)por("bk",p.chave);
@@ -803,7 +805,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||localStorage.getItem("gt")&&+localStorage.getItem("gx")>Date.now()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.23-43";
+var APPV="2026.12.23-44";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2083,7 +2085,7 @@ if(ac)timer=setTimeout(function(){ac.abort()},45000);
 try{r=await fetch(API+p,{method:(o&&o.method)||"GET",body:o&&o.body,signal:signal,cache:(o&&o.cache)||"default",headers:window.__bot_cred.cabecalhos(c),redirect:"error"});try{j=await r.json()}catch(e){if(r.ok)throw e}}catch(e){if(mt==="GET"&&!botVale(c))throw botMudou(true);if(sv&&!(o&&o.strict)){BI[p]={ts:sv.ts,c:1};bst();try{wm("Sem conexão com o bot: mostrando a cópia salva",1)}catch(z){}return sv.j}throw new Error("O bot não respondeu (Termux ligado?)")}finally{if(timer)clearTimeout(timer)}
  // Resposta do servidor ou da identidade anterior: não mostra nem repovoa as cópias. Um envio já feito mantém o resultado.
  var vale=botVale(c);if(mt==="GET"&&!vale)throw botMudou(true);
- if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;throw err}if("GET"!==mt){if(vale&&p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
+ if(!r.ok){var err=new Error((j.error&&j.error.message)||("HTTP "+r.status));err.code=j.error&&j.error.code;err.status=r.status;throw err}if("GET"!==mt){if(vale&&p!=="/app/textos-cache")bcx()}else if(cc){var ts=Date.now();try{localStorage.setItem("bc_"+p,JSON.stringify({ts:ts,j:j}))}catch(e){}BI[p]={ts:ts,c:0};bst()}return j}
 var JOB_ID=/^[0-9a-f]{32}$/;
 function jobRecord(group){
  try{var j=JSON.parse(localStorage.getItem("bot-job-"+group)||"null");
@@ -2109,31 +2111,76 @@ async function GHolRequest(key){
 // Holerite pertence ao bot. Não consulta nem altera a planilha de Salário.
 // Apresentação do relatório do bot, sem recalcular tarifas ou alterar dados.
 function holMoney(text){
- var m=/R\$\s*([0-9.]+,[0-9]{2})/.exec(String(text));
+ var m=/^R\$\s*((?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+),[0-9]{2})$/.exec(String(text).trim());
  if(!m)return null;var n=Number(m[1].replace(/\./g,"").replace(",",""));
  return Number.isSafeInteger(n)?n:null
 }
 function holFmt(c){return Number.isSafeInteger(c)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(c/100):"Não informado"}
+function holQuantity(s){
+ var t=String(s).trim();if(!/^\d+(?:[.,]\d{1,3})?$/.test(t))return null;
+ var a=t.replace(",",".").split("."),v=Number(a[0])*1000+Number((a[1]||"").padEnd(3,"0"));
+ return Number.isSafeInteger(v)?v:null
+}
+function holQFmt(v){return Number.isSafeInteger(v)?new Intl.NumberFormat("pt-BR",{maximumFractionDigits:3}).format(v/1000):"—"}
 function holParts(lines){
- var r={agenda:[],sinapse:[],total:null,conta:null,inss:null,prev:null,valor:[],other:[]};
+ var r={agenda:[],sinapse:[],total:null,conta:null,inss:null,prev:null,valor:[],other:[],partial:false,alert:false};
+ function add(rows,a,line){
+  var same=rows.find(function(x){return x.nome===a.nome});
+  if(same){same.ambiguous=true;r.partial=true;r.other.push("Linhas repetidas para "+a.nome+"; conferir relatório original.");if(!a.ok)r.alert=true;return}
+  rows.push(a);if(!a.ok)r.alert=true
+ }
  lines.forEach(function(l){if(typeof l!=="string")return;
-  var m=/^([^:]+): holerite ([0-9.,]+) · agenda ([0-9.,]+)\s+(✓|⚠ DIFERENTE)/.exec(l);
-  if(m){var a={nome:m[1],h:m[2],a:m[3],ok:m[4]==="✓"};if(m[1]==="Total (hospitais da agenda)")r.total=a;else r.agenda.push(a);return}
-  m=/^([^:]+): Sinapse ([0-9.,]+) · holerite ([0-9.,]+)\s+(✓|⚠)/.exec(l);
-  if(m){r.sinapse.push({nome:m[1],h:m[3],a:m[2],ok:m[4]==="✓"});if(m[4]==="⚠"&&l.indexOf("(")>=0)r.other.push(l);return}
+  var m=/^([^:]+): holerite ([0-9.,]+) · agenda ([0-9.,]+)\s+(✓|⚠ DIFERENTE)(?:\s|$)/.exec(l);
+  if(m&&holQuantity(m[2])!==null&&holQuantity(m[3])!==null){
+   var a={nome:m[1].trim(),h:holQuantity(m[2]),a:holQuantity(m[3]),ok:m[4]==="✓"&&holQuantity(m[2])===holQuantity(m[3])};
+   if(a.nome==="Total (hospitais da agenda)"){if(r.total){r.total.ambiguous=true;r.partial=true}else r.total=a;if(!a.ok)r.alert=true}else add(r.agenda,a,l);return
+  }
+  m=/^([^:]+): Sinapse ([0-9.,]+) · holerite ([0-9.,]+)\s+(✓|⚠)(?:\s|\(|$)/.exec(l);
+  if(m&&holQuantity(m[2])!==null&&holQuantity(m[3])!==null){
+   add(r.sinapse,{nome:m[1].trim(),h:holQuantity(m[3]),a:holQuantity(m[2]),ok:m[4]==="✓"&&holQuantity(m[2])===holQuantity(m[3])},l);
+   if(m[4]==="⚠"&&l.indexOf("(")>=0)r.other.push(l);return
+  }
+  if(/^[^:]+: (?:Sinapse|holerite) /.test(l)){r.partial=true;if(/⚠|DIFERENTE/.test(l))r.alert=true;r.other.push(l);return}
   if(l.indexOf("Conta do holerite:")===0){r.conta={ok:l.includes("✓"),texto:l};return}
   if(l.indexOf("INSS do pró-labore")===0){r.inss={ok:l.includes("✓"),texto:l};return}
+  m=/^([^:]+): valor no holerite (R\$\s*[0-9.]+,[0-9]{2}) · (?:previsto pela agenda (R\$\s*[0-9.]+,[0-9]{2})|previsão não calculada)/.exec(l);
+  if(m){r.valor.push({nome:m[1].trim(),h:holMoney(m[2]),a:m[3]?holMoney(m[3]):null,texto:l});return}
   m=/^([^:]+) pela agenda:.*=\s*(R\$\s*[0-9.]+,[0-9]{2})\s*·\s*holerite\s*(R\$\s*[0-9.]+,[0-9]{2})/.exec(l);
-  if(m){r.valor.push({nome:m[1],a:holMoney(m[2]),h:holMoney(m[3]),texto:l});return}
+  if(m){r.valor.push({nome:m[1].trim(),a:holMoney(m[2]),h:holMoney(m[3]),texto:l});return}
   m=/^Pela agenda, o bruto seria (R\$\s*[0-9.]+,[0-9]{2}) e o líquido (R\$\s*[0-9.]+,[0-9]{2})/.exec(l);
   if(m){r.prev={bruto:holMoney(m[1]),liquido:holMoney(m[2])};return}
   if(l.indexOf("Valores finais batem com a agenda:")===0){r.prev={igual:true};return}
-  if(/⚠|não conferida|não foram comparados|não tem plantões|não calculado|indisponível|Sem tarifa/.test(l))r.other.push(l)
+  if(/⚠|não conferida|não foram comparados|não tem plantões|não calculad[oa]|indisponível|Sem tarifa|sem escala publicada/.test(l))r.other.push(l);
+  if(/⚠|DIFERENTE/.test(l))r.alert=true;
+  if(/não foram comparados|não tem plantões|indisponível|sem escala publicada|fora da agenda/i.test(l))r.partial=true
  });return r
+}
+function holCoverage(r){
+ var rows=r.sinapse.slice(),compared=rows.filter(function(x){return !x.ambiguous}),uncovered=[];
+ r.agenda.forEach(function(a){
+  if(!rows.some(function(s){return s.nome===a.nome&&!s.ambiguous})){
+   uncovered.push(a.nome);
+   if(!rows.some(function(s){return s.nome===a.nome}))rows.push({nome:a.nome,h:a.ambiguous?null:a.h,a:null,ok:null})
+  }
+ });
+ var mismatch=compared.some(function(x){var a=r.agenda.find(function(y){return y.nome===x.nome});return !a||a.ambiguous||a.h!==x.h});
+ var h=compared.reduce(function(n,x){return n+x.h},0),a=compared.reduce(function(n,x){return n+x.a},0);
+ var all=r.total&&!r.total.ambiguous?r.total.h:null, known=r.agenda.reduce(function(n,x){return n+x.h},0);
+ var complete=!!(compared.length&&r.agenda.length&&all!==null&&all===known&&r.total.a===r.agenda.reduce(function(n,x){return n+x.a},0)&&h===all&&!uncovered.length&&!mismatch&&!r.partial&&!rows.some(function(x){return x.ambiguous}));
+ var sum=compared.length?{h:h,a:a,ok:h===a&&compared.every(function(x){return x.ok})}:null;
+ return {rows:rows,sum:sum,all:all,complete:complete,uncovered:uncovered}
 }
 function holRender(out,d){
  var conf=d.conferencia,has=conf&&Array.isArray(conf.linhas)&&["igual","divergencias","incompleta"].includes(conf.estado);
- var r=holParts(has?conf.linhas:[]),complete=has&&conf.completa===true;
+ var r=holParts(has?conf.linhas:[]),cover=holCoverage(r);
+ var values=r.agenda.map(function(a){
+  var found=r.valor.filter(function(v){return v.nome===a.nome});
+  return found.length===1?found[0]:{nome:a.nome,a:null,h:null}
+ });
+ r.valor.forEach(function(v){if(!values.some(function(x){return x.nome===v.nome}))values.push(v)});
+ var moneyComplete=values.length>0&&values.every(function(v){return Number.isSafeInteger(v.h)&&Number.isSafeInteger(v.a)});
+ var complete=has&&conf.completa===true&&cover.complete&&moneyComplete;
+ var differ=has&&(conf.estado==="divergencias"||r.alert||r.conta&&r.conta.ok===false||r.inss&&r.inss.ok===false||r.prev&&!r.prev.igual&&((Number.isSafeInteger(r.prev.bruto)&&Number.isSafeInteger(d.bruto_centavos)&&r.prev.bruto!==d.bruto_centavos)||(Number.isSafeInteger(r.prev.liquido)&&Number.isSafeInteger(d.liquido_centavos)&&r.prev.liquido!==d.liquido_centavos))||values.some(function(v){return Number.isSafeInteger(v.h)&&Number.isSafeInteger(v.a)&&v.h!==v.a}));
  function hd(parent,t){parent.appendChild(el("h4","hol-title",t))}
  function badge(parent,t,ok){parent.appendChild(el("strong",ok===true?"hol-good":ok===false?"hol-bad":"hol-neutral",t))}
  function pair(parent,l,v){var row=el("div","hol-pair");row.appendChild(el("span",null,l));row.appendChild(el("strong",null,v));parent.appendChild(row)}
@@ -2142,7 +2189,7 @@ function holRender(out,d){
   var delta=h-a;badge(parent,delta===0?"✓ Valor igual":holFmt(Math.abs(delta))+(delta>0?" acima do previsto":" abaixo do previsto"),delta===0);
  }
  var headline=el("div","hol-head");
- badge(headline,has&&conf.estado==="divergencias"?"⚠ Diferenças detectadas":has&&conf.estado==="igual"&&complete?"✓ Sem divergências nos itens conferidos":"Conferência incompleta",has&&conf.estado==="divergencias"?false:has&&conf.estado==="igual"&&complete?true:null);
+ badge(headline,differ?"⚠ Diferenças detectadas":complete&&conf.estado==="igual"?"✓ Sem divergências nos itens conferidos":"Conferência incompleta",differ?false:complete&&conf.estado==="igual"?true:null);
  if(!complete)headline.appendChild(el("div","hol-muted","Alguns itens não puderam ser conferidos."));out.appendChild(headline);
  var dinheiro=box("1. Valores do holerite");
  pair(dinheiro,"Bruto",holFmt(d.bruto_centavos));pair(dinheiro,"Líquido",holFmt(d.liquido_centavos));
@@ -2151,50 +2198,182 @@ function holRender(out,d){
  if(r.inss)badge(dinheiro,r.inss.ok?"✓ INSS: cálculo confere":"⚠ INSS do pró-labore divergente",r.inss.ok);
  if(!has){dinheiro.appendChild(el("div","hol-muted","A comparação automática não retornou. Apenas os valores do documento estão disponíveis."));return}
  var valores=box("2. Valores x Agenda");valores.appendChild(el("div","hol-muted","Previsão do bot x documento. A diferença não prova erro de pagamento."));
- r.valor.forEach(function(v){var x=el("div","hol-check");hd(x,v.nome);pair(x,"Previsto pela agenda",holFmt(v.a));pair(x,"Holerite",holFmt(v.h));monetaryDiff(x,v.h,v.a);valores.appendChild(x)});
+ values.forEach(function(v){var x=el("div","hol-check");hd(x,v.nome);pair(x,"Previsto pela agenda",Number.isSafeInteger(v.a)?holFmt(v.a):"Não calculado");pair(x,"Holerite",holFmt(v.h));monetaryDiff(x,v.h,v.a);valores.appendChild(x)});
+ if(!moneyComplete)badge(valores,"Há valores por instituição sem comparação.",null);
  if(r.prev){
-  var t=el("div","hol-check");hd(t,"Total bruto");
+  var t=el("div","hol-check");hd(t,"Total bruto (informado pelo bot)");
   var expected=r.prev.igual?d.bruto_centavos:r.prev.bruto;
-  pair(t,"Previsto pela agenda",holFmt(expected));pair(t,"Holerite",holFmt(d.bruto_centavos));monetaryDiff(t,d.bruto_centavos,expected);valores.appendChild(t);
+  pair(t,"Previsto pela agenda",holFmt(expected));pair(t,"Holerite",holFmt(d.bruto_centavos));if(!moneyComplete&&Number.isSafeInteger(expected)&&expected===d.bruto_centavos)badge(t,"Total informado igual · detalhamento incompleto",null);else monetaryDiff(t,d.bruto_centavos,expected);valores.appendChild(t);
   if(!r.prev.igual){var net=el("div","hol-check");hd(net,"Líquido estimado (mesmos descontos)");pair(net,"Previsto",holFmt(r.prev.liquido));pair(net,"Holerite",holFmt(d.liquido_centavos));monetaryDiff(net,d.liquido_centavos,r.prev.liquido);valores.appendChild(net)}
- }else if(!r.valor.length)badge(valores,"Valores previstos não comparados",null);
- function table(title,rows,other,total){
-  var x=box(title);
-  if(other==="Sinapse")x.appendChild(el("div","hol-muted","Escalas publicadas; o Sinapse não separa HC UE."));
-  if(total)badge(x,rows.some(function(a){return !a.ok})?"⚠ Diferença por instituição"+(total.ok?" (total igual)":""):total.ok?"✓ Quantidade total igual":"⚠ Quantidade total diferente",total.ok&&!rows.some(function(a){return !a.ok}));
+ }else badge(valores,"Total previsto não comparado",null);
+ function table(title,rows,other,total,coverage){
+  var x=box(title),isSinapse=other==="Sinapse";
+  if(isSinapse){
+   x.appendChild(el("div","hol-muted","Escalas publicadas; HC UE e instituições sem linha própria não são conferidas separadamente pelo Sinapse."));
+   if(!coverage.complete){
+    badge(x,"Cobertura parcial do Sinapse",null);
+    if(coverage.sum&&coverage.all!==null)x.appendChild(el("div","hol-muted",holQFmt(coverage.sum.h)+" de "+holQFmt(coverage.all)+" plantões do holerite comparados."));
+   }
+  }
+  var diff=rows.some(function(a){return a.ok===false});
+  if(diff)badge(x,"⚠ Diferença por instituição"+(total&&total.h===total.a?" (total igual)":""),false);
+  else if(total&&!total.ambiguous)badge(x,total.ok?(isSinapse&&!coverage.complete?"Total comparado igual":"✓ Quantidade total igual"):"⚠ Quantidade total diferente",total.ok?(isSinapse&&!coverage.complete?null:true):false);
   if(!rows.length){badge(x,"Sem dados para comparação",null);return}
-  var grid=el("div","hol-table");[["Instituição","Holerite",other,"Status"]].concat(rows.map(function(a){return[a.nome,a.h,a.a,a.ok?"✓":"⚠"]})).concat(total?[["Total",total.h,total.a,total.ok?"✓":"⚠"]]:[]).forEach(function(row,i){var wrap=el("div",i===0?"hol-tr hol-th":"hol-tr");row.forEach(function(t,j){var cell=el("span",j===3&&i>0?(t==="✓"?"hol-good":"hol-bad"):null,t);wrap.appendChild(cell)});grid.appendChild(wrap)});x.appendChild(grid)
+  var data=rows.map(function(a){return[a.nome,holQFmt(a.h),holQFmt(a.a),a.ambiguous||a.ok===null?"Não conferido":a.ok?"✓":"⚠"]});
+  if(total&&!total.ambiguous)data.push([isSinapse?"Total comparado":"Total",holQFmt(total.h),holQFmt(total.a),total.ok?(isSinapse&&!coverage.complete?"Igual":"✓"):"⚠"]);
+  var grid=el("div","hol-table");
+  [["Instituição","Holerite",other,"Status"]].concat(data).forEach(function(row,i){var wrap=el("div",i===0?"hol-tr hol-th":"hol-tr");row.forEach(function(t,j){var cell=el("span",j===3&&i>0?(t==="✓"?"hol-good":t==="⚠"?"hol-bad":"hol-neutral"):null,t);wrap.appendChild(cell)});grid.appendChild(wrap)});x.appendChild(grid)
  }
- table("3. Plantões x Agenda",r.agenda,"Agenda",r.total);
- table("4. Plantões x Sinapse",r.sinapse,"Sinapse",null);
+ table("3. Plantões x Agenda",r.agenda,"Agenda",r.total,null);
+ table("4. Plantões x Sinapse",cover.rows,"Sinapse",cover.sum,cover);
  if(r.other.length){var more=box("Atenção");r.other.forEach(function(t){more.appendChild(el("div","hol-muted",t))})}
  var details=el("details","hol-details"),caption=el("summary",null,"Ver relatório original");
  details.appendChild(caption);conf.linhas.forEach(function(l){if(typeof l==="string")details.appendChild(el("div",null,l))});out.appendChild(details)
 }
+var HOL_CACHE="agenda-holerite-v1:",HOL_MAX=36,HOL_LIMIT=24000;
+function holKey(s){return typeof s==="string"&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(s)}
+function holClearHistory(){try{Object.keys(localStorage).filter(function(k){return k.startsWith(HOL_CACHE)}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
+function holScopeValid(s){
+ try{return s&&botVale(s.c)&&localStorage.getItem("agenda-logout-epoch")===s.epoch}catch(e){return false}
+}
+async function holScope(){
+ try{
+  var c=botCred(),epoch=localStorage.getItem("agenda-logout-epoch");
+  if(!c.key||!c.dev||!window.crypto||!crypto.subtle||!window.TextEncoder||!window.TextDecoder)return null;
+  var raw=new TextEncoder().encode(JSON.stringify(["agenda-holerite-v1",c.key,c.base,c.dev,epoch]));
+  var ownerHash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("scope:"+new TextDecoder().decode(raw))),owner=Array.from(new Uint8Array(ownerHash),function(x){return x.toString(16).padStart(2,"0")}).join("");
+  var secretHash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("encryption:"+new TextDecoder().decode(raw)));
+  var key=await crypto.subtle.importKey("raw",secretHash,{name:"AES-GCM"},false,["encrypt","decrypt"]),s={c:c,epoch:epoch,owner:owner,key:key};
+  if(!holScopeValid(s))return null;
+  var before=localStorage.getItem(HOL_CACHE+"owner");
+  if(before&&before!==owner)holClearHistory();
+  localStorage.setItem(HOL_CACHE+"owner",owner);
+  return s
+ }catch(e){return null}
+}
+function holBytes(a){var chunks=[];for(var i=0;i<a.length;i+=8192)chunks.push(String.fromCharCode.apply(null,a.subarray(i,i+8192)));return btoa(chunks.join(""))}
+function holDecode(s){return Uint8Array.from(atob(s),function(x){return x.charCodeAt(0)})}
+function holCachePayload(d,key){
+ if(!d||!holKey(key)||d.competencia!==key||d.escopo!=="cooperativa_sinapse"||!["ok","parcial"].includes(d.estado))return null;
+ var c=d.conferencia;
+ if(!c||!["igual","incompleta","divergencias"].includes(c.estado)||!Array.isArray(c.linhas)||!c.linhas.length||c.linhas.length>150)return null;
+ var prefixes=/^(?:HC Campus:|HC UE:|Sertãozinho:|BP:|HERP:|UNAERP:|Unaerp:|📋 Escala do Sinapse|🎄 Feriados com pagamento em dobro|Sertãozinho pela agenda:|Total \(hospitais da agenda\):|Bruto dos turnos no holerite:|Conta do holerite:|INSS do pró-labore|Pela agenda, o bruto seria|Valores finais batem com a agenda:|Valores finais \(bruto\/líquido\)|Sem tarifa conhecida para:|💰 Valor do plantão no período:|\(A agenda não tem plantões|\(Sinapse sem escala publicada|Sinapse indisponível para a conferência\.|Há itens do holerite fora da agenda; não foram comparados\.)/;
+ var lines=c.linhas.filter(function(t){return typeof t==="string"&&t.length<=800&&prefixes.test(t)&&!/[<>]|https?:\/\/|authToken|Bearer|senha|password/i.test(t)});
+ if(!lines.length)return null;
+ var p={competencia:key,escopo:d.escopo,estado:d.estado,bruto_centavos:Number.isSafeInteger(d.bruto_centavos)?d.bruto_centavos:null,liquido_centavos:Number.isSafeInteger(d.liquido_centavos)?d.liquido_centavos:null,
+  conferencia:{estado:lines.length===c.linhas.length||c.estado==="divergencias"?c.estado:"incompleta",completa:c.completa===true&&lines.length===c.linhas.length,linhas:lines}};
+ return JSON.stringify(p).length<=HOL_LIMIT?p:null
+}
+async function holCacheRead(s,k){
+ if(!holScopeValid(s)||!holKey(k))return null;
+ try{
+  var x=JSON.parse(localStorage.getItem(HOL_CACHE+k)||"null");
+  if(!x||x.owner!==s.owner||typeof x.ct!=="string"||x.ct.length>HOL_LIMIT*3||typeof x.iv!=="string")return null;
+  var iv=holDecode(x.iv);if(iv.length!==12)return null;
+  var p=await crypto.subtle.decrypt({name:"AES-GCM",iv:iv,additionalData:new TextEncoder().encode(s.owner+":"+k)},s.key,holDecode(x.ct));
+  var v=JSON.parse(new TextDecoder().decode(p)),d=holCachePayload(v.data,k);
+  if(!holScopeValid(s)||!d||!Number.isSafeInteger(v.recebido)||v.recebido<=0||v.recebido>Date.now()+300000)return null;
+  return {data:d,recebido:v.recebido}
+ }catch(e){return null}
+}
+async function holCacheWrite(s,k,d,received){
+ var p=holCachePayload(d,k);
+ if(!p||!holScopeValid(s))return false;
+ try{
+  var iv=crypto.getRandomValues(new Uint8Array(12)),raw=new TextEncoder().encode(JSON.stringify({data:p,recebido:received}));
+  var ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv,additionalData:new TextEncoder().encode(s.owner+":"+k)},s.key,raw);
+  if(!holScopeValid(s)||localStorage.getItem(HOL_CACHE+"owner")!==s.owner)return false;
+  localStorage.setItem(HOL_CACHE+k,JSON.stringify({owner:s.owner,iv:holBytes(iv),ct:holBytes(new Uint8Array(ct)),recebido:received}));
+  var entries=Object.keys(localStorage).filter(function(x){return x.startsWith(HOL_CACHE)&&holKey(x.slice(HOL_CACHE.length))}).map(function(x){try{return {k:x,t:JSON.parse(localStorage.getItem(x)).recebido||0}}catch(e){return {k:x,t:0}}}).sort(function(a,b){return b.t-a.t});
+  entries.slice(HOL_MAX).forEach(function(x){localStorage.removeItem(x.k)});
+  return true
+ }catch(e){return false}
+}
+function holDate(t){return new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(t))}
+function holDenied(e){return e&&(e.status===401||e.status===403||e.code==="aparelho_nao_autorizado")}
+async function holSavedAuthorized(s){
+ if(!holScopeValid(s))return false;
+ if(navigator.onLine===false)return null; // prova histórica: revogação remota não verificável offline
+ try{
+  var j=await api("/app/aparelhos",{force:1,strict:1,cache:"no-store"});
+  if(!holScopeValid(s))return false;
+  if(!j||!Array.isArray(j.itens)||!j.itens.some(function(x){return x&&x.eu===true&&x.id===s.c.dev&&x.bloqueado===false})){holClearHistory();return false}
+  return true
+ }catch(e){if(!holScopeValid(s))return false;if(holDenied(e)){holClearHistory();return false}return null}
+}
 function botHolerite(bd){
- var card=el("section","bc"),title=el("strong",null,"Consultar holerite no Sinapse"),note=el("div","bm","O bot compara automaticamente o documento com a Agenda e o Sinapse. Nenhuma planilha é alterada.");
- var label=el("label",null,"Competência "),month=el("input"),out=el("div","hol-output"),btn=el("button","bx","Consultar");
+ var card=el("section","bc"),title=el("strong",null,"Consultar holerite no Sinapse"),note=el("div","bm","O bot compara automaticamente o documento com a Agenda e o Sinapse. Nenhuma planilha é alterada. O histórico fica somente neste aparelho.");
+ var label=el("label",null,"Competência "),month=el("input"),out=el("div","hol-output"),btn=el("button","bx","Consultar"),status=el("div","bm");
  month.type="month";month.value=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0");
- month.setAttribute("aria-label","Competência do holerite");out.setAttribute("role","status");
- label.appendChild(month);card.appendChild(title);card.appendChild(note);card.appendChild(label);card.appendChild(btn);card.appendChild(out);
- var seq=0;
- month.onchange=function(){seq++;btn.disabled=false;out.textContent=""};
+ month.setAttribute("aria-label","Competência do holerite");out.setAttribute("role","status");status.setAttribute("aria-live","polite");
+ label.appendChild(month);card.appendChild(title);card.appendChild(note);card.appendChild(label);card.appendChild(btn);card.appendChild(status);card.appendChild(out);bd.appendChild(card);
+ var seq=0,saved=null,scope=null,displayCred=null;
+ function onCredChange(e){
+  if(!card.isConnected){window.removeEventListener("storage",onCredChange);return}
+  if((scope||displayCred)&&(e.key===null||["bk","bu","dv","agenda-logout-epoch"].includes(e.key))&&(scope&&!holScopeValid(scope)||displayCred&&!botVale(displayCred))){seq++;saved=null;scope=null;displayCred=null;out.textContent="";btn.disabled=false;status.textContent="A conexão mudou. Abra o painel novamente."}
+ }
+ window.addEventListener("storage",onCredChange);
+ function active(my,c){return my===seq&&card.isConnected&&(!c||botVale(c))}
+ function render(d,received,old){
+  displayCred=botCred();out.textContent="";
+  out.appendChild(el("div","hol-muted",(old?"Cópia neste aparelho · ":"")+"Consulta ao bot recebida em "+holDate(received)+" (São Paulo). Data/hora da fonte não informada; não é a data do pagamento."));
+  holRender(out,d)
+ }
+ async function change(restore){
+  var my=++seq;btn.disabled=true;saved=null;displayCred=null;out.textContent="";status.textContent="";
+  var s=await holScope();if(!active(my,s&&s.c))return;scope=s;
+  if(!s){btn.disabled=false;status.textContent="Histórico local indisponível neste aparelho.";return}
+  if(restore){
+   var last=localStorage.getItem(HOL_CACHE+"last");
+   if(holKey(last))month.value=last
+  }
+  var k=month.value;if(!holKey(k)){btn.disabled=false;return}
+  localStorage.setItem(HOL_CACHE+"last",k);
+  var v=await holCacheRead(s,k);if(!active(my,s.c))return;
+  if(!v){btn.disabled=false;status.textContent="Nenhuma conferência salva para esta competência.";return}
+  btn.disabled=true;status.textContent="Verificando se este aparelho ainda está autorizado…";
+  var auth=await holSavedAuthorized(s);
+  if(!active(my,s.c))return;
+  btn.disabled=false;
+  if(auth===false){status.textContent="Histórico não exibido: autorização do aparelho não confirmada.";return}
+  saved=v;render(v.data,v.recebido,true);
+  status.textContent=auth===true?"Conferência anterior salva. Consulte novamente para atualizar.":"Cópia anteriormente autorizada. Não foi possível confirmar autorização remota agora; consulte ao voltar a conexão."
+ }
+ month.onchange=function(){change(false).catch(function(){if(card.isConnected){btn.disabled=false;status.textContent="Histórico local indisponível."}})};
  btn.onclick=async function(){
-  var key=month.value,my=++seq;
-  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(key)){out.textContent="Selecione mês e ano válidos.";return}
-  btn.disabled=true;out.textContent="Conferindo holerite, Agenda e Sinapse…";
+  var k=month.value,my=++seq,c;
+  if(!holKey(k)){status.textContent="Selecione mês e ano válidos.";return}
+  try{c=botCred()}catch(e){status.textContent="Conexão do bot indisponível.";return}
+  btn.disabled=true;status.textContent="Conferindo holerite, Agenda e Sinapse…";
   try{
-   var d=await GHolRequest(key);
-   if(my!==seq||!card.isConnected)return;
-   if(!d||d.competencia!==key||d.escopo!=="cooperativa_sinapse"||!["ok","parcial","indisponivel"].includes(d.estado)){out.textContent="Não consegui validar o holerite para esta competência.";return}
-   if(d.estado==="indisponivel"){out.textContent=d.motivo==="nao_encontrado"?"Holerite não encontrado para esta competência.":"Holerite indisponível; não equivale a R$ 0.";return}
-   out.textContent="";
-   holRender(out,d);
-
-  }catch(e){if(my===seq&&card.isConnected)out.textContent="Sem conexão com o bot. A Agenda e as Planilhas continuam independentes."}
-  finally{if(my===seq&&card.isConnected)btn.disabled=false}
+   var d=await GHolRequest(k),received=Date.now();
+   if(!active(my,c))return;
+   if(!d||d.competencia!==k||d.escopo!=="cooperativa_sinapse"||!["ok","parcial","indisponivel"].includes(d.estado)){
+    status.textContent="Não consegui validar a nova consulta. "+(saved?"A conferência anterior permanece salva.":"");return
+   }
+   if(d.estado==="indisponivel"){
+    status.textContent=(d.motivo==="nao_encontrado"?"Holerite não encontrado para esta competência.":"Holerite indisponível; não equivale a R$ 0.")+(saved?" A conferência anterior permanece salva.":"");return
+   }
+   var payload=holCachePayload(d,k),parts=payload&&holParts(payload.conferencia.linhas);
+   if(saved&&(!payload||!parts.sinapse.length&&holParts(saved.data.conferencia.linhas).sinapse.length)){
+    status.textContent="A nova consulta não trouxe a conferência completa. Mantida a versão anterior salva.";return
+   }
+   render(d,received,false);
+   if(!payload){status.textContent="A consulta não trouxe conferência válida para guardar.";return}
+   var s=await holScope();if(!active(my,c))return;scope=s;
+   var ok=s&&await holCacheWrite(s,k,payload,received);if(!active(my,c))return;
+   if(ok){
+    saved={data:payload,recebido:received};
+    try{localStorage.setItem(HOL_CACHE+"last",k)}catch(e){}
+    status.textContent="Conferência salva neste aparelho."
+   }else status.textContent="Conferência exibida, mas não foi possível salvá-la neste aparelho."+(saved?" A cópia anterior permanece salva.":"")
+  }catch(e){if(active(my,c)){
+   if(holDenied(e)){holClearHistory();saved=null;out.textContent="";status.textContent="Aparelho não autorizado. Histórico local removido."}
+   else if(e.code==="conexao_mudou"){saved=null;out.textContent="";status.textContent="A conexão mudou. Abra o painel novamente."}
+   else status.textContent="Sem conexão com o bot."+(saved?" A conferência anterior permanece salva.":"")
+  }}finally{if(active(my,c))btn.disabled=false}
  };
- bd.appendChild(card)
+ change(true).catch(function(){if(card.isConnected){btn.disabled=false;status.textContent="Histórico local indisponível."}});
 }
 async function beginJob(group,kind,body){
  if((jobRecord(group)||{}).estado==="rodando")throw new Error("Já há uma tarefa a acompanhar neste painel.");
@@ -2294,7 +2473,7 @@ function pad(n){return("0"+n).slice(-2)}
 function rC(bd){
  var st=el("div","bm","Compara o Sinapse, a agenda e as planilhas."),btn=el("button","bx","Conferir agora"),list=el("div");
  var jobRun,loadSeq=0;
- async function load(fresh){var my=++loadSeq;list.textContent="";try{var j=await api("/app/pendencias",fresh?{force:1,strict:1}:null);if(my!==loadSeq)return;if(!j.itens.length){var v=el("div","bv");v.appendChild(el("b",null,"✓"));v.appendChild(el("span",null,BI["/app/pendencias"]&&BI["/app/pendencias"].c?"Nenhuma pendência na cópia de "+bhh(BI["/app/pendencias"].ts)+" · atualize para confirmar":"Nada pendente de hoje"));list.appendChild(v);return}
+ async function load(fresh){var my=++loadSeq;list.textContent="";try{var j=await api("/app/pendencias",fresh?{force:1,strict:1}:null);if(my!==loadSeq)return;if(!j.itens.length){var v=el("div","bv");var neutral=el("b",null,"—");neutral.style.color="var(--mut,#666)";v.appendChild(neutral);v.appendChild(el("span",null,BI["/app/pendencias"]&&BI["/app/pendencias"].c?"Nenhuma pendência na cópia de "+bhh(BI["/app/pendencias"].ts)+" · atualize para confirmar":"Nenhuma pendência retornada. Veja o status das rotinas para confirmar a checagem."));list.appendChild(v);return}
   var sel={},cbs=[];j.itens.forEach(function(it){var c=el("label","bc"),cb=document.createElement("input");cbs.push([cb,it.id]);cb.type="checkbox";cb.style.marginRight="8px";cb.onchange=function(){if(cb.checked)sel[it.id]=1;else delete sel[it.id]};c.appendChild(cb);c.appendChild(document.createTextNode(it.id+". ["+it.rot+"] "+it.desc));list.appendChild(c)});
   var all=el("button","bm","Marcar todos");all.style.cssText="background:none;border:0;text-decoration:underline;padding:6px 2px;color:inherit;font:inherit";all.onclick=function(){var on=cbs.some(function(x){return!x[0].checked});cbs.forEach(function(x){x[0].checked=on;if(on)sel[x[1]]=1;else delete sel[x[1]]});all.textContent=on?"Desmarcar todos":"Marcar todos"};list.insertBefore(all,list.firstChild);var ap=el("button","bx","Aplicar selecionados");ap.onclick=async function(){var ids=Object.keys(sel).map(Number);if(!ids.length){st.textContent="Marque ao menos um item.";return}ap.disabled=true;try{var fr=await api("/app/pendencias",{force:1,strict:1});if(!ids.every(function(id){var a1=j.itens.find(function(x){return x.id==id}),b1=fr.itens.find(function(x){return x.id==id});return a1&&b1&&a1.desc===b1.desc})){st.textContent="A lista mudou desde a última atualização. Atualizei a lista; marque de novo.";ap.disabled=false;load();return}await jobRun("aplicar",JSON.stringify({ids:ids}))}catch(e){st.textContent=e.message}ap.disabled=false};list.appendChild(ap)}catch(e){if(my===loadSeq)st.textContent=e.message}}
  btn.onclick=function(){jobRun("conferir")};
@@ -2499,7 +2678,7 @@ function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar con
 async function rA(bd){
  bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
  var out=el("div");bd.appendChild(out);
- var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
+ var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c)){holClearHistory();localStorage.removeItem("bk")}P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
  function bt(txt,fn){var b=el("button","bx",txt);b.style.cssText="padding:9px;font-size:14px;margin:0;flex:1";b.onclick=fn;return b}
  async function post(o){await api("/app/aparelhos",{method:"POST",body:JSON.stringify(o)})}
  function aprovar(){

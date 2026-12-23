@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test": "npm run test:integracao && npm run test:audit",
-    "test:integracao": "node check.cjs && node test-browser.cjs && node test-mes-android.cjs && node test-links.cjs",
+    "test:integracao": "node check.cjs && node test-browser.cjs && node test-mes-android.cjs && node test-links.cjs && node test-cache-holerite.cjs",
     "test:browser": "node test-browser.cjs",
     "test:audit": "node test-auditoria-v39.cjs"
   },

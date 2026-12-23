@@ -16,7 +16,7 @@ function calendarTools(summary){
  select.parentElement.dataset.active=String(calendarFilter!=="all");
  var label=GN(summary.tot)+" plantões · "+GN(summary.nd)+" diurnos · "+GN(summary.nn)+" noturnos";
  button.setAttribute("aria-label",label+". Abrir resumo");
- button.title=label;
+ button.title=label+(vistosTexto()?" · Última conferência: "+vistosTexto().replace(/^Vistos: /,""):"");
  button.textContent=GN(summary.tot)+" plantões · "+GN(summary.nd)+" ☀︎";
  button.appendChild(h("span","cal-summary-word"," diurnos"));
  button.appendChild(document.createTextNode(" · "+GN(summary.nn)+" ☾"));
@@ -93,10 +93,9 @@ function vistoStatus(ev,day,shift){
 var vistosFrame=false;
 function vistosDesenho(){if(vistosFrame)return;vistosFrame=true;requestAnimationFrame(function(){vistosFrame=false;if(b.page==="ag"&&b.view==="m")P()})}
 function vistosMarcaTempo(){
+ // Remove a faixa antiga; a data fica no título do resumo e os sinais nos plantões.
  var stamp=C("vistos-hora");
- if(!stamp){stamp=h("small","sm");stamp.id="vistos-hora";C("cal-tools").insertAdjacentElement("afterend",stamp)}
- stamp.textContent=b.page==="ag"&&b.view==="m"?vistosTexto():"";
- stamp.hidden=!stamp.textContent
+ if(stamp)stamp.remove()
 }
 function MChip(ev,day){
  vistosBusca();
@@ -113,11 +112,18 @@ function MChip(ev,day){
   chip.appendChild(h("span","month-shift-text",preferred));
   var estado=vistoStatus(ev,day,shift);
   var sinal=estado==="ambos"?"✓✓":estado==="escala"?"✓":estado==="diverge"?"⚠":"";
-  if(sinal){chip.classList.add("has-visto");chip.appendChild(h("span","month-visto",sinal))}
+  if(sinal){
+   chip.classList.add("has-visto");
+   var mark=h("span","month-visto",sinal);
+   mark.setAttribute("aria-hidden","true");
+   mark.dataset.status=estado;
+   chip.appendChild(mark)
+  }
   chip.dataset.monthWide=preferred
  }else chip=h("div","month-chip month-event",full.replace(/\s+/g," ").trim());
  chip.style.background=S(ev);
- chip.title=full+(estado==="ambos"?" · Escala publicada e Sinapse confirmados":estado==="escala"?" · Posição na escala publicada confirmada":estado==="diverge"?" · Divergência na conferência":"");;
+ chip.title=full+(estado==="ambos"?" · Escala publicada e Sinapse confirmados":estado==="escala"?" · Posição na escala publicada confirmada":estado==="diverge"?" · Divergência na conferência":"");
+ if(estado)chip.setAttribute("aria-label",chip.title);
  return chip
 }
 function fitMonthShift(chip){
@@ -127,7 +133,8 @@ function fitMonthShift(chip){
  label.style.letterSpacing="";
  label.style.transform="";
  label.textContent=chip.dataset.monthWide;
- var room=chip.clientWidth-2-(chip.classList.contains("has-visto")?12:0); // 1px de padding em cada lado
+ var mark=chip.querySelector(".month-visto");
+ var room=chip.clientWidth-2-(mark?Math.ceil(mark.getBoundingClientRect().width)+2:0); // 1px de padding em cada lado
  if(room<=0||label.getBoundingClientRect().width<=room)return;
  // Mantém todos os termos; adapta somente a tipografia da prévia.
  label.textContent=label.textContent.replace(/ /g," ");

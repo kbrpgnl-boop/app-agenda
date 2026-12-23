@@ -28,5 +28,21 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
  assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),"ambos");
  key="other";ctx.vistosBusca();await wait();assert.equal(calls,1);assert.equal(ctx.vistoStatus(event,event.d,shift),null);
  assert.ok(s.includes('function P(){FXV();if(window.__sn)window.__sn();C("cal-tools").hidden="ag"!==b.page;vistosMarcaTempo();'));
+ // Exercita o renderizador de verdade com estados confirmados, divergentes e pendentes.
+ function el(cls,txt=""){return {cls,textContent:txt,children:[],dataset:{},style:{},attrs:{},classList:{add(x){this.last=x}},appendChild(x){this.children.push(x)},setAttribute(k,v){this.attrs[k]=v}}}
+ ctx.h=(_tag,cls,txt)=>el(cls,txt);ctx.k=()=> "MT HC P3";ctx.S=()=>"#e53935";
+ ctx.c=()=>new Date("2026-12-21T00:00:00Z");ctx.O=()=>({loc:"HC",text:"MT · HC · P3"});
+ vm.runInContext(s.slice(s.indexOf('function MChip('),s.indexOf('function fitMonthShift(')),ctx);
+ for(const [status,expected] of [["escala","✓"],["ambos","✓✓"],["diverge","⚠"],[null,""]]){
+  ctx.vistoStatus=()=>status;
+  const chip=ctx.MChip({x:"P3"},"2026-12-21"), mark=chip.children.find(x=>x.cls==="month-visto");
+  assert.equal(mark?.textContent||"",expected);
+  if(mark){assert.equal(mark.attrs["aria-hidden"],"true");assert.equal(mark.dataset.status,status);assert.ok(chip.attrs["aria-label"])}
+  assert.equal(chip.children[0].textContent,"MT HC P3");
+ }
+ let removed=0;ctx.C=id=>id==="vistos-hora"?{remove(){removed++}}:null;
+ ctx.vistosMarcaTempo();assert.equal(removed,1);
+ ctx.C=()=>null;ctx.vistosMarcaTempo();assert.equal(removed,1);
+ assert.ok(!s.includes('insertAdjacentElement("afterend",stamp)'));
  console.log("vistos fixture: network mode, offline cache scope, identity, stamps, and expiry shape OK")
 })().catch(e=>{console.error(e);process.exitCode=1});

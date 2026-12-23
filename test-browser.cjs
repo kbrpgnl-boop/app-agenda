@@ -3,6 +3,7 @@
 // Nunca usa os dados, tokens, links de túnel ou contas reais.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http");
 const {chromium}=require("playwright");
+const hashFixture=v=>require("node:crypto").createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const finance="fixture-finance-00000000000000001",fixed="fixture-fixed-0000000000000000001",past="Gastos 01/11 - 30/11",current="Gastos 01/12 - 31/12",baseTitle="Gastos 2026";
 const staticRoot=process.env.AGENDA_TEST_DIR?path.resolve(process.env.AGENDA_TEST_DIR):__dirname;
 const fakeToken="fake-oauth-token-for-test",fakeKey="fake-key-only-for-test-0123456789";
@@ -56,7 +57,7 @@ efetivo(79,"TOTAL EFETIVO","300,00","40,00","340,00");
 efetivo(81,"Carro no consolidado","","","20,00");
 efetivo(82,"Carro na conferência pessoal (referência)","","","30,00");
 efetivo(83,"Diferença de escopo (consolidado − conferência)","","","-10,00");
-const shift={id:"test-shift",status:"confirmed",summary:"HC Campus",description:"P3",start:{dateTime:"2026-12-22T07:00:00-03:00"},end:{dateTime:"2026-12-22T19:00:00-03:00"},colorId:"11"};
+const shift={id:"test-shift",iCalUID:"fixture-only@invalid",updated:"2026-12-20T12:00:00.123Z",status:"confirmed",summary:"HC Campus",description:"P3",start:{dateTime:"2026-12-22T07:00:00-03:00"},end:{dateTime:"2026-12-22T19:00:00-03:00"},colorId:"11"};
 function serve(){return new Promise(resolve=>{
  const server=http.createServer((req,res)=>{
    const pn=new URL(req.url,"http://localhost").pathname;
@@ -134,15 +135,19 @@ async function run(){
    }
    unexpected.push(method+" "+u.hostname+u.pathname);return route.abort("blockedbyclient");
   });
-  await ctx.addInitScript(({finance,fixed,fakeKey,tunnel})=>{
+  const fixtureWhen=Date.parse("2026-12-22T11:00:00Z")/1000;
+  const fixtureIdentity=[shift.iCalUID,Math.floor(Date.parse(shift.updated)/1000),new Date(shift.start.dateTime).toISOString(),new Date(shift.end.dateTime).toISOString(),shift.summary,shift.description];
+  const vistosFixture={scope:hashFixture([fakeKey,tunnel,"a".repeat(32)]),data:{quando:fixtureWhen,expira:fixtureWhen+100800,itens:{[hashFixture(fixtureIdentity)]:"ambos"}}};
+  await ctx.addInitScript(({finance,fixed,fakeKey,tunnel,vistosFixture})=>{
    if(location.protocol!=="http:"||localStorage.getItem("fixture-init"))return;
    localStorage.setItem("fixture-init","1");localStorage.setItem("google-mode","direct");
    localStorage.setItem("gid",finance);localStorage.setItem("gl",JSON.stringify([{id:finance,n:"Gastos 2026"}]));
    localStorage.setItem("fx-workbook-v2",fixed);localStorage.setItem("fid",fixed);
    localStorage.setItem("bk",fakeKey);localStorage.setItem("bu",tunnel);
    localStorage.setItem("dv","a".repeat(32));
+   localStorage.setItem("agenda-vistos-v2",JSON.stringify(vistosFixture));
    localStorage.setItem("bx_vagas",JSON.stringify({txt:"Cópia local fictícia de vagas",ts:Math.floor(Date.parse("2026-12-22T10:00:00Z")/1000)}));
-  },{finance,fixed,fakeKey,tunnel});
+  },{finance,fixed,fakeKey,tunnel,vistosFixture});
   const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.message));
   page.on("console",m=>{if(m.type()==="error"&&/ReferenceError|TypeError|SyntaxError/.test(m.text()))errors.push(m.text())});
   await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));await page.goto(url);
@@ -180,6 +185,14 @@ async function run(){
   await page.waitForFunction(()=>document.querySelectorAll('#grid .dc[data-d="2026-12-22"] .month-chip').length>0);
   const beforePageFailure=await shiftsInMonth();
   assert(beforePageFailure.join(" ").includes("P3"));
+  // Verifica o caminho real Google -> evento -> observação, sem contaminar a agenda.
+  await page.locator('#grid .dc[data-d="2026-12-22"]').click();
+  await page.locator("#sheet .obs-visto").waitFor({state:"visible"});
+  assert.match(await page.locator("#sheet .ds").first().textContent(),/P3 · ✓✓ Planilha e Sinapse conferidos/);
+  assert.equal(await page.locator("#grid .month-visto").count(),0);
+  await page.locator("#ovs").click({position:{x:10,y:10}});
+  await page.locator("#ovs").waitFor({state:"hidden"});
+
   calendarMode="partial";const failureAt=calls.length;
   await page.locator("#sync").click();
   await page.waitForFunction(()=>!document.getElementById("sync").classList.contains("spin"));

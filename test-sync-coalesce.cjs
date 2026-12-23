@@ -25,6 +25,11 @@ async function main(){
  assert.equal(calls.length,3,"share the two independent calendar requests and the required second page");
  assert.equal(JSON.stringify(x),JSON.stringify(y));
  assert.deepEqual(Array.from(x.payload.m,e=>e.id),["a","b"]);
+ for(const [url] of calls){
+   const fields=url.searchParams.get("fields");
+   assert(fields.includes("iCalUID")&&fields.includes("updated"),"bulk must request event identity");
+ }
+
  await bulk(a);assert.equal(calls.length,6,"settled response never held as cache");
  calls.length=0;await Promise.all([bulk(a),bulk(b)]);assert.equal(calls.length,6,"distinct exact bounds never coalesce");
  let unblock;const blocker=new Promise(r=>unblock=r);

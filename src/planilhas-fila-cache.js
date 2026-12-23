@@ -96,7 +96,7 @@ function GPendingFill(body,s){
    ul.appendChild(h("li","",str));
   });
   body.appendChild(ul);
-  body.appendChild(h("p","","Para conferir ou sincronizar, abra Salário e selecione a planilha correspondente."));
+  body.appendChild(h("p","","Para conferir ou sincronizar, abra Salário e selecione a planilha correspondente; edições da Escala Fixa ficam na própria aba Escala Fixa."));
  }
  if(s.legacy||s.legacyUnknown){
   var old=s.legacyUnknown?"Há registros antigos":s.legacy===1?"1 alteração antiga":s.legacy+" alterações antigas";
@@ -134,7 +134,7 @@ function GDisp(val){if("="!==String(val).charAt(0))return val;var s=Gsum(val);re
 function GAp(D,z){if(!D||!D.r)return;D.r[z.r]=D.r[z.r]||[];D.f[z.r]=D.f[z.r]||[];D.r[z.r][z.c]=z.val;D.f[z.r][z.c]=GDisp(z.val)}
 function GRange(tab,cell){return "'"+tab.replace(/'/g,"''")+"'!"+cell}
 function GCell(v){return v==null?"":Gn(v).trim()}
-function GEnq(id,ch){
+function GEnq(id,ch,meta){
  if(!id||!ch.length)throw new Error("Planilha de origem não identificada.");
  var cells=ch.map(function(c){
   if(typeof c.tab!=="string"||!c.tab||!Number.isSafeInteger(c.r)||c.r<0||
@@ -145,7 +145,7 @@ function GEnq(id,ch){
  var suffix=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():
   Math.random().toString(36).slice(2);
  var key=GKey2(id,"q:"+String(Date.now()).padStart(14,"0")+":"+String(++GSQSeq).padStart(12,"0")+":"+suffix);
- try{localStorage.setItem(key,JSON.stringify({sid:id,cells:cells,attempted:false}));GPendingSchedule()}
+ try{localStorage.setItem(key,JSON.stringify({sid:id,cells:cells,attempted:false,meta:meta||null}));GPendingSchedule()}
  catch(e){throw new Error("Não consegui guardar a alteração neste aparelho. Ela não foi enviada.")}
  if(GS.sid===id&&GID()===id){
   cells.forEach(function(c){GAp(GS.d[c.tab],c)});
@@ -155,6 +155,7 @@ function GEnq(id,ch){
 async function GWrite(id,rec){
  var item=rec.item;
  if(!item)throw new Error("Há um registro de fila ilegível. Nenhuma alteração desse registro foi enviada.");
+ if(item.meta&&item.meta.kind==="fixa"){if(!FXIsConfirmed(id))throw Error("Confirme a planilha independente da Escala Fixa para retomar.");var raw=await GC("get_grid",{spreadsheetId:id,range:"'Escala Fixa'!A1:K80"}),p=FXParse(raw);if(!FXMarker(raw)||!p||JSON.stringify(p.loc)!==JSON.stringify(item.meta.layout))throw Error("Layout da Escala Fixa mudou; edição continua guardada.");}
  var cells=item.cells.map(function(c){
   if(!c||typeof c.tab!=="string"||!c.tab||!Number.isSafeInteger(c.r)||c.r<0||
      !Number.isSafeInteger(c.c)||c.c<0||typeof c.old!=="string"||typeof c.val!=="string")
@@ -221,8 +222,8 @@ function GSync(id){
  GSSync[id]=p;return p;
 }
 function GRetrySync(){
- var id=GID();if(!id||!navigator.onLine)return;
- GSync(id);
+ var id=GID();if(!navigator.onLine)return;
+ if(id)GSync(id);var fx=FXSel();if(fx&&fx!==id)GSync(fx).then(function(){if(!GRecords(fx).length)Be()});if(!id)return;
  if(GS.sid===id&&"sal"===b.page&&Object.values(GS.d).some(function(d){return d.off})){
   GS.stale=1;Re();
  }
@@ -290,7 +291,7 @@ function GQueueView(id){
    if(GSSync[id])return void wm("Aguarde terminar a sincronização antes de retirar alterações.",1);
    await GSLock(id,function(){localStorage.removeItem(r.key);GPendingSchedule()});
    delete GSQStatus[id];
-   if(GID()===id){GS.stale=1;GS.d={};Re()}
+   if(GID()===id){GS.stale=1;GS.d={};Re()}else if(FXSel()===id){FXSt.live=false;Be();if(b.page==="fx")Le()}
    m.remove();
   };
   bx.appendChild(del);

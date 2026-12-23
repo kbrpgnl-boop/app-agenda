@@ -19,13 +19,13 @@ function FXPersonalId(input){
 }
 async function FXVincular(id){
  if(!id||id===GID()||GLs().some(function(x){return x.id===id}))throw Error("Escolha uma planilha independente, não uma planilha de Gastos.");
- if(FXSt.read||FXSt.save||FXEdited())throw Error("Aguarde a sincronização ou resolva as edições atuais antes de trocar de planilha.");
+ if(FXSt.read||FXSt.save||FXEdited()||GRecords(FXSel()).length)throw Error("Aguarde a sincronização ou resolva as edições atuais antes de trocar de planilha.");
  var meta=await GC("list_sheets",{spreadsheetId:id});
  if(!meta||!Array.isArray(meta.titles)||!meta.titles.includes("Escala Fixa")||meta.titles.some(function(x){return /^Sal[aá]rio$|^Gastos|^Resumo Gastos/i.test(x)}))
   throw Error("Use a planilha independente da Escala Fixa, sem abas de Gastos ou Salário.");
  var raw=await GC("get_grid",{spreadsheetId:id,range:"'Escala Fixa'!A1:K80"}),parsed=FXParse(raw);
  if(!parsed||!FXMarker(raw))throw Error("Não encontrei o modelo independente nesta planilha.");
- if(FXSt.read||FXSt.save||FXEdited()||id===GID()||GLs().some(function(x){return x.id===id}))
+ if(FXSt.read||FXSt.save||FXEdited()||GRecords(FXSel()).length||id===GID()||GLs().some(function(x){return x.id===id}))
   throw Error("A Escala Fixa ou a planilha de Gastos mudou durante a verificação. Nenhum vínculo foi alterado.");
  localStorage.setItem("fx-workbook-v2",id);
  clearTimeout(wt);Fc=null;FXSt.id=id;FXSt.title=String(meta.title||"Escala Fixa");FXSt.at="";FXSt.live=false;FXApplyParsed(parsed);
@@ -72,8 +72,22 @@ function Gn(x){return"number"==typeof x?String(x).replace(".",","):String(x)}
 function Gr(D,r,c){var x=D.r&&D.r[r];return x&&null!=x[c]?Gn(x[c]):""}
 function Gcalc(D,r,c){if(!D.r)return!0;var x=Gr(D,r,c).replace(/"[^"]*"/g,"");/^\+\s*[A-Za-z]/.test(x)&&(x="="+x);return"="===x.charAt(0)&&(/[A-Za-z]{1,3}\$?\d/.test(x)||/[A-Za-z]{2,}\s*\(/.test(x))}
 function Gm(s){var n=Ue(s);return isNaN(n)?s||"–":ue(n)}
-function Gnum(s){s=String(s||"").replace(/\s|R\$/g,"");if(!s)return"";if(s.indexOf(",")>=0&&s.indexOf(".")>=0)s=s.replace(/\./g,"");else if(/^\d+\.\d{1,2}$/.test(s))s=s.replace(".",",");return/^\d+(,\d+)?$/.test(s)?s:""}
-function Gsum(t){t=String(t||"").trim().replace(/^=/,"");if(!t)return 0;var x=t.replace(/,/g,".");if(!/^[\d.+\-*\/() ]+$/.test(x))return null;try{var r=Function('"use strict";return ('+x+')')();return isFinite(r)?r:null}catch(z){return null}}
+function GTextSafe(s){return typeof s==="string"&&s.trim().length>0&&s.trim().length<=140&&!/^[=+@\x27-]/.test(s.trim())}
+function Gnum(s){s=String(s==null?"":s).trim().replace(/^R\$\s*/,"");if(/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s))return s.replace(/\./g,"");if(/^\d+\.\d{1,2}$/.test(s))return s.replace(".",",");return /^\d+(?:,\d{1,2})?$/.test(s)?s:""}
+function Gsum(t){
+ var s=String(t==null?"":t).trim().replace(/^=/,"").replace(/,/g,".");
+ if(!s)return 0;if(s.length>4096||!/[0-9]/.test(s))return null;
+ var i=0,depth=0,peek=function(){while(s[i]===" ")i++;return s[i]},take=function(){var v=peek();i++;return v};
+ function atom(){if(++depth>80)throw Error();var p=peek(),n;
+  if(p==="+"||p==="-"){take();n=atom();if(p==="-")n=-n}
+  else if(p==="("){take();n=expr();if(take()!==")")throw Error()}
+  else {var m=/^(?:\d+(?:\.\d*)?|\.\d+)/.exec(s.slice(i));if(!m)throw Error();i+=m[0].length;n=Number(m[0])}
+  depth--;return n
+ }
+ function term(){var n=atom(),p;while((p=peek())==="*"||p==="/"){take();var v=atom();n=p==="*"?n*v:n/v}return n}
+ function expr(){var n=term(),p;while((p=peek())==="+"||p==="-"){take();var v=term();n=p==="+"?n+v:n-v}return n}
+ try{var n=expr();return peek()===undefined&&Number.isFinite(n)?n:null}catch(e){return null}
+}
 function GErr(x){var m=String(x&&x.message||x||"");return/permiss|403|forbidden/i.test(m)?"sem permissão para essa planilha":/404|not found|parse range/i.test(m)?"aba ou planilha não encontrada":"falha ao ler a planilha"+(m?" ("+m.slice(0,90)+")":"")}
 function GKey2(id,key){return "agenda-sheet-v2-"+encodeURIComponent(id)+":"+key}
 function GTabCache(tab){return tab==="Salário"?"salary:v613":"tab:"+tab}

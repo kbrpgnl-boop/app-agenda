@@ -11,6 +11,9 @@ function unb64u(s,n){
 }
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x));
 const hex=(x,n)=>typeof x==="string"&&x.length===n&&/^[0-9a-f]+$/.test(x);
+ // ID novo continua hex32; um ID legado não-hex só pode participar se for o MESMO ID
+ // previamente autenticado, fixado e armazenado na fase 1. Nunca confiar em ID vindo da URL.
+ const devPermitido=(dev,estado)=>hex(dev,32)||!!(estado&&estado.modo==="legacy"&&!estado.pendingNew&&estado.dev===dev&&typeof dev==="string"&&/^[A-Za-z0-9_-]{8,40}$/.test(dev));
 const pinFormato=p=>{try{return unb64u(p,32).length===32}catch(e){return false}};
 const baseValida=b=>typeof b==="string"&&/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/.test(b);
 const siteValido=s=>typeof s==="string"&&/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/.test(s);
@@ -38,7 +41,7 @@ async function anuncio(a,state,expectedSite,now){
 async function concessao(resp,pedido,estado,expectedSite,now){
  try{
   if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
-    !hex(pedido.dev,32)||!hex(pedido.h,64)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(pedido.expiry)||pedido.expiry<=now||
+    !devPermitido(pedido.dev,estado)||!hex(pedido.h,64)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(pedido.expiry)||pedido.expiry<=now||
     pedido.expiry>now+310||resp.status!=="aprovado"||resp.nonce!==pedido.nonce||resp.expiry!==pedido.expiry||pedido.consumido)return false;
   let chave=await importaFixada(estado.spki,estado.pin);
   return await verificaChave(chave,resp.sig,["esc-pair-v2",expectedSite,pedido.base,pedido.dev,pedido.h,pedido.nonce,pedido.expiry,"aprovado"])
@@ -47,7 +50,7 @@ async function concessao(resp,pedido,estado,expectedSite,now){
 async function revogacao(resp,pedido,estado,expectedSite,now){
  try{
   if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
-   !hex(pedido.dev,32)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(resp.expiry)||resp.expiry<=now||resp.expiry>now+310||
+   !devPermitido(pedido.dev,estado)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(resp.expiry)||resp.expiry<=now||resp.expiry>now+310||
    resp.status!=="revogado"||resp.dev!==pedido.dev||resp.nonce!==pedido.nonce)return false;
   let chave=await importaFixada(estado.spki,estado.pin);
   return await verificaChave(chave,resp.sig,["esc-revoke-v2",expectedSite,pedido.base,pedido.dev,pedido.nonce,resp.expiry,"revogado"])

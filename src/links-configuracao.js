@@ -164,6 +164,7 @@ function registrarV2(a,raw,antes,g,cred,estado,pedido,grant){
   // O único envio da chave antiga/nova ocorre APÓS pin físico ou pin já persistido, assinatura e confirmação.
   // Confere acesso real antes de alterar a configuração. Falha de rede mantém tudo anterior.
   var finalCred=cred,modo=pedido?"paired":estado.modo||"legacy";
+  if(!finalCred||typeof finalCred.dev!=="string"||!/^[A-Za-z0-9_-]{8,40}$/.test(finalCred.dev))return recusar("Identificador anterior inválido. Não vou alterar a configuração.");
   try{
    if(!await comprovar(reval.base,finalCred))throw Error("Aparelho ainda não autorizado.")
   }catch(e){if(ativo(g))recusar("O servidor não confirmou seu aparelho. Nenhuma configuração foi salva. Se houver uma troca de chave pendente, retome em Aparelhos.");return}

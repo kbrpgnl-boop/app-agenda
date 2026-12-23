@@ -9,7 +9,7 @@ function v2(){
  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a.base||"")||!a.pin||!a.spki||!Number.isSafeInteger(a.seq)||a.seq<1)throw Error("registro v2 inválido");
  if(a.pendingNew===true){
   if(a.key!==""||(!a.pendente&&!a.revogado)||a.pendente&&a.revogado)throw Error("journal novo inválido")
- }else if(!/^[\w-]{20,200}$/.test(a.key||"")||!a.dev)throw Error("registro v2 inválido");
+ }else if(!/^[\w-]{20,200}$/.test(a.key||"")||typeof a.dev!=="string"||!/^[A-Za-z0-9_-]{8,40}$/.test(a.dev))throw Error("registro v2 inválido");
  if(a.pendente&&(!/^[0-9a-f]{64}$/.test(a.pendente.key||"")||!/^[0-9a-f]{64}$/.test(a.pendente.h||"")||a.pendente.dev!==a.dev||!/^[0-9a-f]{32}$/.test(a.dev||"")&&a.pendingNew))throw Error("journal v2 inválido");
  return a
 }

@@ -1,7 +1,7 @@
 (function(){
 var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets';
 var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false;
-try{tk=localStorage.getItem('gt');tx=+localStorage.getItem('gx')||0;var mh=/[#&]s:([\w-]{20,})/.exec(location.hash);var mk=/[#&]k:([\w-]{20,})/.exec(location.hash);var mu=/[#&]u:([a-z0-9-]+\.trycloudflare\.com)/.exec(location.hash);if(/[#&]u:off/.test(location.hash)){localStorage.removeItem('bu');localStorage.removeItem('bk');history.replaceState(null,'',location.pathname)}if(mu)localStorage.setItem('bu','https://'+mu[1]);if(mk){localStorage.setItem('bk',mk[1]);history.replaceState(null,'',location.pathname)}var mg=/[#&]g:([\w-]{20,})/.exec(location.hash);if(mg)localStorage.setItem('gid',mg[1]);if(mh){localStorage.setItem('sid',mh[1]);history.replaceState(null,'',location.pathname)}else if(mg)history.replaceState(null,'',location.pathname)}catch(e){}
+try{tk=localStorage.getItem('gt');tx=+localStorage.getItem('gx')||0;}catch(e){}
 function ov(show,msg){
 if(!bar){bar=document.createElement('div');bar.id='google-auth';bar.style.cssText='position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom));z-index:99999;padding:12px 16px;background:#1a73e8;color:#fff;font:600 15px system-ui,sans-serif;text-align:center;display:none;box-shadow:0 -2px 12px rgba(0,0,0,.3)';
 var b=document.createElement('button');b.textContent='Entrar com Google';b.style.cssText='margin-left:10px;padding:8px 14px;border:0;border-radius:18px;background:#fff;color:#1a73e8;font:700 14px system-ui,sans-serif';
@@ -27,18 +27,18 @@ function need(){return new Promise(function(ok,no){
  // No popup automático fora de um gesto. A cópia local continua disponível.
  if(authTimer===null)authTimer=setTimeout(function(){finishGoogleAuth(new Error('Entre com Google para sincronizar'));ov(true)},35000);
 })}
-function DV(){try{var d=localStorage.getItem('dv');if(!d){d=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,32);localStorage.setItem('dv',d)}return d}catch(e){return ''}}function DN(){try{var n=localStorage.getItem('dn');if(n)return n}catch(e){}var u=navigator.userAgent||'';return /Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iPhone':'Computador'}window.__dv=DV;window.__dn=DN;
 // Modo automático: sessão do bot quando disponível; Google direto quando não estiver.
 var pxMemo=null,pxFlight=null;
 function googleMode(){return localStorage.getItem("google-mode")==="direct"?"direct":"auto"}
 window.__googleMode=function(value){if(value==="auto"||value==="direct"){localStorage.setItem("google-mode",value);pxMemo=null;pxFlight=null;if(window.__vistosModo)window.__vistosModo()}return googleMode()};
-function proxyScope(){return {key:localStorage.getItem("bk"),base:localStorage.getItem("bu")||"http://127.0.0.1:8765"}}
-window.__vistosScope=function(){var s=proxyScope(),dev=DV();return validProxy(s)&&dev?[s.key,s.base,dev]:null};
+// Foto única de chave, servidor e identidade; nunca ler os campos separadamente.
+function proxyScope(){return window.__bot_cred.atual()||{key:"",base:"",dev:"",nome:""}}
+window.__vistosScope=function(){var s=proxyScope();return validProxy(s)&&s.dev?[s.key,s.base,s.dev]:null};
 window.__vistosConectado=function(){return googleMode()==="auto"&&pxMemo&&pxMemo.ok&&sameProxy(pxMemo.scope,proxyScope())&&Date.now()<pxMemo.until};
 function validProxy(scope){return scope.key&&/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$|^http:\/\/(127\.0\.0\.1|localhost):8765$/i.test(scope.base)}
-function sameProxy(a,b){return a&&b&&a.key===b.key&&a.base===b.base}
-function pxHeaders(scope){return {"X-Key":scope.key,"Content-Type":"application/json","X-Dev":DV(),"X-Nome":encodeURIComponent(DN())}}
-function rememberProxy(scope,ok){pxMemo={scope:scope,ok:ok,until:Date.now()+(ok?60000:300000)};if(window.__proxyStatus)window.__proxyStatus(ok)}
+function sameProxy(a,b){return a&&b&&a.key===b.key&&a.base===b.base&&a.dev===b.dev}
+function pxHeaders(scope){return window.__bot_cred.cabecalhos(scope)}
+function rememberProxy(scope,ok){if(!sameProxy(scope,proxyScope()))return;pxMemo={scope:scope,ok:ok,until:Date.now()+(ok?60000:300000)};if(window.__proxyStatus)window.__proxyStatus(ok)}
 async function proxyReady(){
  if(googleMode()==="direct"||navigator.onLine===false)return null;
  var scope=proxyScope();if(!validProxy(scope))return null;
@@ -57,27 +57,41 @@ function proxyUrl(u,base){
  if(u.indexOf("https://sheets.googleapis.com/")===0)return base+"/sheets/"+u.slice("https://sheets.googleapis.com/".length);
  return null;
 }
+var MUDOU="A conexão do bot mudou durante a operação. Sincronize de novo.";
 async function gf(u,o){
- o=Object.assign({},o||{});if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
- var scope=await proxyReady(),p=scope&&proxyUrl(u,scope.base);
- if(!p)return gfd(u,o);
- if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
- var mt=o.method||"GET",read=mt==="GET",ac,tm,x;
- if(!o.signal){ac=new AbortController();tm=setTimeout(function(){ac.abort()},read?8000:20000)}
- try{
-  x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||(ac&&ac.signal),cache:"no-store"});
-  if(x.ok){var result=x.status===204?null:await x.json();window.__via="bot";ov(false);return result}
-  var msg="";try{msg=(await x.json()).error.message}catch(e){}
-  if(mt==="DELETE"&&(x.status===404||x.status===410))return null;
-  // 401 da chave e caminho recusado são anteriores à gravação.
-  if(x.status===401||x.status===403&&msg==="caminho não permitido"){if(x.status===401)rememberProxy(scope,false);return gfd(u,o)}
-  if(read&&(x.status===502||x.status>=520||x.status===403)){rememberProxy(scope,false);return gfd(u,o)}
-  throw new Error(msg||"HTTP "+x.status);
- }catch(e){
-  if(read&&(!x||x.ok)){rememberProxy(scope,false);return gfd(u,o)}
-  if(!read&&!x){rememberProxy(scope,false);throw new Error("Não foi possível confirmar a gravação. Confira antes de tentar novamente.")}
-  throw e;
- }finally{if(tm)clearTimeout(tm)}
+ o=Object.assign({},o||{});
+ var mt=o.method||"GET",read=mt==="GET";
+ // Repete só o que ainda não foi enviado, ou leituras: uma gravação enviada nunca é refeita.
+ for(var volta=0;volta<3;volta++){
+  if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+  var auto=googleMode()==="auto",antes=auto?proxyScope():null,scope=await proxyReady(),p=scope&&proxyUrl(u,scope.base);
+  if(auto&&googleMode()==="auto"&&!sameProxy(antes,proxyScope()))continue;
+  if(!p)return gfd(u,o);
+  if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
+  var ac=null,tm=null,x=null;
+  if(!o.signal){ac=new AbortController();tm=setTimeout(ac.abort.bind(ac),read?8000:20000)}
+  try{
+   x=await fetch(p,{method:mt,body:o.body,headers:pxHeaders(scope),signal:o.signal||ac.signal,cache:"no-store"});
+   if(x.ok){
+    var result=x.status===204?null:await x.json();
+    if(read&&!sameProxy(scope,proxyScope()))continue;   // resposta do servidor anterior
+    window.__via="bot";ov(false);return result
+   }
+   var msg="";try{msg=(await x.json()).error.message}catch(e){}
+   if(read&&!sameProxy(scope,proxyScope()))continue;
+   if(mt==="DELETE"&&(x.status===404||x.status===410))return null;
+   // 401 da chave e caminho recusado são anteriores à gravação.
+   if(x.status===401||x.status===403&&msg==="caminho não permitido"){if(x.status===401)rememberProxy(scope,false);return gfd(u,o)}
+   if(read&&(x.status===502||x.status>=520||x.status===403)){rememberProxy(scope,false);return gfd(u,o)}
+   throw new Error(msg||"HTTP "+x.status);
+  }catch(e){
+   if(read&&!sameProxy(scope,proxyScope()))continue;
+   if(read&&(!x||x.ok)){rememberProxy(scope,false);return gfd(u,o)}
+   if(!read&&!x){rememberProxy(scope,false);throw new Error("Não foi possível confirmar a gravação. Confira antes de tentar novamente.")}
+   throw e;
+  }finally{if(tm)clearTimeout(tm)}
+ }
+ throw new Error(MUDOU)
 }
 // O Google direto nunca usa o túnel. Não reenviar uma escrita de resultado incerto.
 
@@ -93,7 +107,7 @@ function qs(o){var p=new URLSearchParams();Object.keys(o).forEach(function(k){if
 var readFlights=new Map(), calendarRevision=0, sheetsRevision=0;
 function sourceScope(){
  var p=proxyScope();
- return [googleMode(),p.key,p.base,tk,localStorage.getItem("gt"),tx];
+ return [googleMode(),p.key,p.base,p.dev,tk,localStorage.getItem("gt"),tx];
 }
 // Only expose comparison functions, not the auth tuple, outside the connector.
 var lastCalendarScope=null;
@@ -170,10 +184,21 @@ function checkedCall(srv,tool,a){
  var calendarWrite=/^(create|update|delete)_event$/.test(tool), sheetWrite=/^(batch_update|update_values)$/.test(tool);
  if(calendarWrite)calendarRevision++;
  if(sheetWrite)sheetsRevision++;
+ if(!calendarWrite&&!sheetWrite)return readCall(srv,tool,a);
  return api(srv,tool,a).finally(function(){
   if(calendarWrite)calendarRevision++;
   if(sheetWrite)sheetsRevision++;
  });
+}
+// Uma leitura pode ter várias páginas: não devolver metade de cada servidor.
+function readCall(srv,tool,a,again){
+ function id(){var p=proxyScope();return googleMode()==="direct"?"":JSON.stringify([p.key,p.base,p.dev])}
+ var antes=id();
+ return api(srv,tool,a).then(function(r){
+  if(id()===antes)return r;
+  if(!again)return readCall(srv,tool,a,true);
+  throw new Error("A conexão do bot mudou durante a operação. Sincronize de novo.")
+ })
 }
 window.claude={use:function(){return Promise.resolve({callTool:function(e,o,n){return checkedCall(e,o,n||{}).then(function(r){return{payload:r}},function(e){return Promise.reject({code:'tool_error',message:String(e&&e.message||e)})})}})}};
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});

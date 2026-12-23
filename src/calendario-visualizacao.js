@@ -65,7 +65,7 @@ function vistosBusca(){
   if(ac.signal.aborted||vistosScope!==id||window.__googleMode()!=="auto"||JSON.stringify(window.__vistosScope())!==id)return;
   vistosDados=vistosValido(data)?data:null;
   vistosHash(scope).then(function(hash){
-   if(!hash||vistosScope!==id)return;
+   if(!hash||vistosScope!==id||JSON.stringify(window.__vistosScope())!==id)return;
    try{
     if(vistosDados)localStorage.setItem("agenda-vistos-v2",JSON.stringify({scope:hash,data:vistosDados}));
     else{var saved=JSON.parse(localStorage.getItem("agenda-vistos-v2"));if(saved&&saved.scope===hash)localStorage.removeItem("agenda-vistos-v2")}

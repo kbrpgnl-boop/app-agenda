@@ -46,7 +46,7 @@ function fixture(id,configured){
     pe:{HC:2000,SC:1840,BP:1700},t:{9:"#353"},fe:{HC:"#333",SC:"#111",BP:"#000"},
     ve:{sin:weeks(),ori:weeks()},he:null,ge:{},Fc:configured?[{d:"2026-12-22",t:"local",s:"ter",E:"HC",A:"SC"}]:null,
     navigator:{onLine:true},localStorage:{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)},
-    GID:()=>legacy,GLs:()=>[],confirm:()=>true,clearTimeout(){},setTimeout:()=>{jobs++;return jobs;},
+    GID:()=>legacy,GLs:()=>[],GRecords:()=>[],confirm:()=>true,clearTimeout(){},setTimeout:()=>{jobs++;return jobs;},
     GC:()=>{throw Error("Renderização tentou acessar a rede")}
   });
   vm.runInContext(part("function FXMarker(","function GSelect("),ctx);

@@ -11,7 +11,7 @@ async function main(){
  const context=vm.createContext({localStorage:ls,Date:D,navigator:{onLine:true},
  b:state,l:100,oe:"cal",g:m,window:{__calendarSourceStillCurrent:()=>same,__markCalendarSource(){}},D(){},P(){},Y:()=>"offline",
  w:()=>({start:"2027-02-01",end:"2027-03-01"}),u:(dd,n)=>new Date(Date.parse(dd)+86400000*n).toISOString().slice(0,10),
- d:x=>String(x).padStart(2,"0"),v:"2027-03-05",$:async()=>{queries++;if(fail)throw Error("upstream")},Be(){}});
+ d:x=>String(x).padStart(2,"0"),v:"2027-03-05",$:async()=>{queries++;if(fail)throw Error("upstream")},Be(){},GRetrySync(){}});
  const cal=src("calendario-eventos");
  vm.runInContext(cut(cal,"function calendarCoverage(","function se(")+cut(cal,"async function V(","var K="),context);
  context.de();assert.equal(writes,1);assert.deepEqual(JSON.parse(JSON.stringify(state.cov)),[["2027-01-01","2027-04-01"]]);

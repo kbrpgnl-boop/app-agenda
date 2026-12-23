@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node check.cjs && node test-browser.cjs && node test-mes-android.cjs && node test-links.cjs",
-    "test:browser": "node test-browser.cjs"
+    "test": "node check.cjs && node test-browser.cjs && node test-mes-android.cjs && node test-links.cjs && node test-auditoria-v39.cjs",
+    "test:browser": "node test-browser.cjs",
+    "test:audit": "node test-auditoria-v39.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

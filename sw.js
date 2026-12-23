@@ -131,7 +131,10 @@ self.addEventListener("fetch", event => {
   if (!page && !ASSETS.has(plain)) return;
   const key = page ? INDEX : plain;
   const serial = page ? ++navigation : null;
-  const response = getFresh(request).catch(() => undefined);
+  const stop = new AbortController();
+  let hardTimer,softTimer;
+  const hardTimeout=new Promise(resolve=>{hardTimer=setTimeout(()=>{stop.abort();resolve(undefined)},15000)});
+  const response = Promise.race([getFresh(request,stop.signal).catch(() => undefined),hardTimeout]).finally(()=>clearTimeout(hardTimer));
 
   // Atualiza a cópia válida em paralelo; resposta de erro do servidor nunca entra no cache.
   const update = response.then(async fresh => {
@@ -143,8 +146,13 @@ self.addEventListener("fetch", event => {
   });
   event.waitUntil(update.catch(() => {}));
 
-  event.respondWith(response.then(async fresh => {
-    if (fresh && fresh.ok) return fresh;
-    return (await cached(key)) || fresh || Response.error();
+  const slow=Symbol("rede lenta"),soft=new Promise(resolve=>{softTimer=setTimeout(()=>resolve(slow),3500)});
+  event.respondWith(Promise.race([response,soft]).then(async fresh => {
+    clearTimeout(softTimer);
+    if (fresh!==slow && fresh && fresh.ok) return fresh;
+    const copy=await cached(key);
+    if(copy)return copy;
+    if(fresh===slow)fresh=await response;
+    return fresh || Response.error();
   }));
 });

@@ -21,7 +21,7 @@ async function abrir(hash="",ls=CFG,o={}){
   const w=q.headers();s.calls.push({host:u.host,m:q.method(),path:decodeURIComponent(u.pathname),key:w["x-key"],dev:w["x-dev"],nome:w["x-nome"]});
   if(!s.online)return route.abort("internetdisconnected");
   if(u.host==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:"window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}}"});
-  if(s.hook){const x=await s.hook(u,q);if(x)return route.fulfill({status:x.status||200,contentType:"application/json",headers:h,body:JSON.stringify(x.body)}).catch(()=>{})}
+  if(s.hook){const x=await s.hook(u,q);if(x)return route.fulfill({status:x.status||200,contentType:"application/json",headers:{...h,...(x.headers||{})},body:JSON.stringify(x.body)}).catch(()=>{})}
   return route.fulfill({contentType:"application/json",headers:h,body:JSON.stringify(u.pathname==="/ping"?{ok:true}:{items:u.pathname.includes("/primary/")?EVENTOS:[]})});
  });
  await ctx.addInitScript(x=>{if(location.protocol==="http:"&&!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)localStorage.setItem(k,x[k])}},ls);
@@ -255,6 +255,36 @@ caso("'Trocar a chave' concluída tarde não apaga a chave nova gravada por outr
  await abaBot(t,"a");await t.page.locator("#botp .bx",{hasText:"Trocar a chave"}).click();await ate(()=>preso,"trocar-chave");
  await trocarEmOutraAba(t);tr.soltar();await t.page.waitForTimeout(500);const d=await t.ls();assert.equal(d.bk,K2);assert.equal(d.bu,"https://"+NOVO);await coerente(t);await t.fim()});
 
+caso("HTTP 302/307/308: nenhum endpoint autenticado segue redirecionamento",async()=>{
+ const destino="destino-redir-ficticio.trycloudflare.com";
+ // Os hooks interceptam tudo; o ouvinte do Chromium também captura um eventual
+ // segundo request de redirect, inclusive quando o handler de rota não é chamado.
+ for(const status of [302,307,308]){
+  const init="("+function(){const f=window.fetch;window.__authRedirects=[];window.fetch=function(a,o){const r=new Request(a,o);if(r.headers.has("X-Key")||r.headers.has("Authorization"))window.__authRedirects.push({url:r.url,method:r.method,redirect:r.redirect});return f.call(this,a,o)}}+")()";
+  const t=await abrir("",{...CFG,gt:"token-ficticio",gx:String(Date.now()+3600000)},{init});
+  try{
+   await t.usou(BOT);await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
+   const requests=[];t.ctx.on("request",q=>{if(new URL(q.url()).host===destino)requests.push(q.method())});
+   const redir={status,headers:{location:"https://"+destino+"/nao-enviar"},body:{}};
+   t.s.hook=async(u,q)=>u.host===BOT&&u.pathname!=="/ping"?redir:undefined;
+   const result=await chamar(t,"create_event",{summary:"fixture",...FAIXA});
+   assert(result.erro,"gravação redirecionada não foi confirmada");
+   await chamar(t,"list_events",FAIXA);
+   await abaBot(t,"c");await t.page.waitForTimeout(250);
+   t.s.hook=async u=>u.host===BOT?redir:undefined;
+   await abaBot(t,"t");await t.page.locator("#botp .bx",{hasText:"Testar conexão"}).click();
+   await t.page.getByText("fim do teste",{exact:false}).waitFor();
+   await t.page.evaluate(()=>window.__googleMode("direct"));
+   t.s.hook=async u=>u.host==="www.googleapis.com"?redir:undefined;
+   assert((await chamar(t,"create_event",{summary:"fixture",...FAIXA})).erro);
+   const auth=await t.page.evaluate(()=>window.__authRedirects);
+   assert(auth.some(x=>x.method==="POST")&&auth.some(x=>x.url.includes("/app/")));
+   assert(auth.some(x=>x.url.includes("www.googleapis.com")));
+   assert(auth.every(x=>x.redirect==="error"),"autenticação sem redirect:error");
+   assert.deepEqual(requests,[],"Chromium tentou solicitar destino do redirect");
+  }finally{await t.fim()}
+ }
+});
 (async()=>{
  const html=fs.readFileSync(path.join(__dirname,"index.html"));
  server=http.createServer((q,r)=>{const p=new URL(q.url,"http://x").pathname;

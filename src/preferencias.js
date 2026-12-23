@@ -4,6 +4,7 @@ a.appendChild(h("div","sm","Automático usa o acesso do bot quando disponível. 
 a.appendChild(h("h3","","Privacidade neste aparelho"));
 var logout=h("button","btn","Sair e apagar dados deste aparelho");
 logout.onclick=function(){
+ try{var v=window.__bot_cred.v2();if(v&&v.pendente)return wm("Há um pareamento pendente. Revogue-o no Termux e confirme a revogação em Aparelhos antes de apagar.",1)}catch(e){return wm("Registro de segurança inválido: revogue o aparelho no Termux antes de apagar.",1)}
  var p=GPendingState();
  if(p.total||p.legacy||p.legacyUnknown)return wm("Há alterações não enviadas. Sincronize ou exporte antes de sair.",1);
  if(!confirm("Sair e apagar credenciais, cópias locais e configurações deste app? Os dados no Google e no Sinapse não serão excluídos."))return;

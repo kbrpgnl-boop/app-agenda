@@ -434,13 +434,17 @@ function rT(bd){rS(bd);routineHealthMount(bd);var b=el("button","bx","Testar con
  try{await fetch("http://localhost:8765/ping",{mode:"no-cors",redirect:"error"});add("4) endereço localhost: OK")}catch(e){add("4) endereço localhost: FALHOU ("+e.name+")")}
  add("fim do teste")}finally{b.disabled=false}}}
 async function rA(bd){
- bd.appendChild(el("div","bm","Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram. Remover bloqueia o acesso pelo bot."));
+ var migrado=false;try{var estado=window.__bot_cred.v2();migrado=!!(estado&&!estado.disabled)}catch(e){}
+ bd.appendChild(el("div","bm",migrado?"Aparelhos autorizados. Novos aparelhos exigem pareamento físico no Termux. Remover bloqueia o acesso pelo bot.":"Aparelhos autorizados. Um aparelho novo precisa de um código enviado ao seu Telegram enquanto o bot ainda for legado. Remover bloqueia o acesso pelo bot."));
+ if(migrado&&(estado.modo!=="paired"||estado.pendente)){var migrar=el("button","bx",estado.pendingNew?(estado.revogado?"Iniciar novo pareamento":"Retomar pareamento deste aparelho"):(estado.pendente?"Retomar troca de chave individual":"Trocar para chave individual"));migrar.onclick=function(){if(window.__parearRotacaoV2)window.__parearRotacaoV2()};bd.appendChild(migrar)}
+ if(migrado&&estado.pendente){var descartar=el("button","bx","Descartar somente após revogar no Termux");descartar.onclick=function(){if(window.__descartarPareamentoV2)window.__descartarPareamentoV2()};bd.appendChild(descartar)}
+ if(migrado&&estado.pendingNew){bd.appendChild(el("div","bm","Este aparelho ainda não está conectado. A chave pendente só será ativada após comprovar a aprovação assinada."));return}
  var out=el("div");bd.appendChild(out);
- var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
+ var tk=el("button","bx","Trocar a chave (desconecta TODOS)");tk.style.cssText="margin-top:18px;background:#c62828;color:#fff";tk.onclick=async function(){if(migrado){wm("A troca de chave deve ser realizada no Termux do bot.",1);return}if(!confirm("Trocar a chave desconecta todos os aparelhos, inclusive este. Os links novos chegam no Telegram. Continuar?"))return;if(!confirm("Tem certeza? Cada celular vai precisar abrir o link novo."))return;try{var c=botCred();await api("/app/trocar-chave",{method:"POST"});if(botVale(c))localStorage.removeItem("bk");P.classList.remove("on");wm("Chave trocada. Abra o link novo do Telegram em cada celular.",1)}catch(e){wm(e.message,1)}};bd.appendChild(tk);
  function bt(txt,fn){var b=el("button","bx",txt);b.style.cssText="padding:9px;font-size:14px;margin:0;flex:1";b.onclick=fn;return b}
  async function post(o){await api("/app/aparelhos",{method:"POST",body:JSON.stringify(o)})}
  function aprovar(){
-  out.textContent="";var c=el("div","bc","");out.appendChild(c);
+  out.textContent="";if(migrado){out.appendChild(el("div","bm","Este aparelho não está autorizado. Faça novo pareamento físico no Termux e não use códigos do Telegram."));return}var c=el("div","bc","");out.appendChild(c);
   var titulo=el("div",null,"Autorizar este aparelho");titulo.style.fontWeight="700";c.appendChild(titulo);
   c.appendChild(el("div","bm","Solicite o código e confira a mensagem do seu bot no Telegram. Só você deve digitá-lo aqui."));
   var aviso=el("div","bm","");var pedir=el("button","bx","Solicitar código no Telegram");
@@ -464,13 +468,13 @@ async function rA(bd){
   j.itens.forEach(function(it){var d=new Date(it.visto*1000),c=el("div","bc",""),t1=el("div",null,it.nome+(it.eu?" (este aparelho)":"")+(it.bloqueado?" — REMOVIDO":""));t1.style.fontWeight="700";
    c.appendChild(t1);c.appendChild(el("div","bm",it.tipo+" · "+(it.via==="internet"?"internet":"rede local")+" · visto "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes())));
    var r=el("div");r.style.cssText="display:flex;gap:8px;margin-top:6px";
-   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{var c=botCred();await post({id:it.id,nome:n.trim()});if(it.eu&&botVale(c))localStorage.setItem("dn",n.trim().slice(0,40))}catch(e){wm(e.message,1)}load()}));
-   if(it.bloqueado)r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}));
+   r.appendChild(bt("Renomear",async function(){var n=prompt("Nome do aparelho",it.nome);if(!n||!n.trim())return;try{var c=botCred();await post({id:it.id,nome:n.trim()});if(it.eu&&botVale(c)){if(migrado&&navigator.locks){await navigator.locks.request("agenda-config-bot",function(){var raw=window.__bot_cred.v2Raw(),a=window.__bot_cred.v2();if(a&&botVale(c))window.__bot_cred.commitV2(raw,{...a,nome:n.trim().slice(0,40)})})}else localStorage.setItem("dn",n.trim().slice(0,40))}}catch(e){wm(e.message,1)}load()}));
+   if(it.bloqueado){if(migrado)r.appendChild(bt("Reativar presencialmente",function(){wm("Aparelho removido: autorize um novo pareamento no Termux do bot. Não use código do Telegram nem tente liberar remotamente.",1)}));else r.appendChild(bt("Liberar",async function(){try{await post({id:it.id,bloqueado:false})}catch(e){wm(e.message,1)}load()}))}
    else if(!it.eu)r.appendChild(bt("Remover",async function(){if(!confirm("Remover "+it.nome+"? Ele perde o acesso pelo bot."))return;try{await post({id:it.id,bloqueado:true})}catch(e){wm(e.message,1)}load()}));
    c.appendChild(r);out.appendChild(c)})}catch(e){if(e.code==="aprovacao_necessaria"){tk.style.display="none";aprovar()}else out.appendChild(el("div","bm",e.message))}}
  load()}
 var HJ=null,HJt=0,hojeVisto=0;
-async function hojeCarrega(f){if(!localStorage.getItem("bk"))return;if(f||!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje",f?{force:1}:null);HJt=Date.now()}catch(e){HJ=null}}
+async function hojeCarrega(f){if(!(window.__bot_cred.atual()||{}).key)return;if(f||!(HJ&&Date.now()-HJt<300000)){try{HJ=await api("/app/hoje",f?{force:1}:null);HJt=Date.now()}catch(e){HJ=null}}
  var b=P&&P.querySelector('.bt button[data-t="h"]');if(b)b.style.display=(HJ&&HJ.mostrar)?"":"none";
  if(HJ&&HJ.mostrar&&tab==="c"&&!hojeVisto){hojeVisto=1;tab="h";draw()}else if(tab==="h")draw()}
 function rH(bd){if(!HJ||!HJ.mostrar){var v=el("div","bv");v.appendChild(el("b",null,"–"));v.appendChild(el("span",null,"Sem escala do HC para hoje"));bd.appendChild(v);return}
@@ -779,7 +783,7 @@ window.__bot=function(t){if(t)tab=t;if(!P)build();P.classList.add("on");draw();i
  var bt=document.createElement("button");bt.className="ib";bt.id="botdot";bt.setAttribute("aria-label","Estado do bot");
  var d=document.createElement("span");d.style.cssText="display:block;width:11px;height:11px;border-radius:50%;background:#9aa0a6";bt.appendChild(d);sy.parentNode.insertBefore(bt,sy);
  function cor(c,t){d.style.background=c;bt.title=t;bt.dataset.estado=c}
- async function chk(){if(!P||!P.classList.contains("on"))return;if(!localStorage.getItem("bk")){dailyCheckPaint(dailyCheckUnknown());cor("#9aa0a6","Sem chave do bot (usando login Google)");return}
+ async function chk(){if(!P||!P.classList.contains("on"))return;if(!(window.__bot_cred.atual()||{}).key){dailyCheckPaint(dailyCheckUnknown());cor("#9aa0a6","Sem chave do bot (usando login Google)");return}
   try{var s=await botHealthRequest(),p=s.processos||{};
    if(p.bot===false||p.servidor===false)cor("#d93025","Bot ou servidor parado");
    else if(p.tunel===false||(s.livre_mb!=null&&s.livre_mb<1500))cor("#f9ab00","Atenção: túnel parado ou pouco espaço");

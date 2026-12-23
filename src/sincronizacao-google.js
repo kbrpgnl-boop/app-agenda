@@ -1,7 +1,7 @@
 (function(){
 var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets';
 // links-configuracao.js já leu e retirou o fragmento antes de iniciar qualquer biblioteca externa.
-if(!/(^#|&)[kugs]:/.test(location.hash)){var gis=document.createElement("script");gis.src="https://accounts.google.com/gsi/client";gis.async=true;document.head.appendChild(gis)}
+if(!/(^#|&)[kugsva]:/.test(location.hash)){var gis=document.createElement("script");gis.src="https://accounts.google.com/gsi/client";gis.async=true;document.head.appendChild(gis)}
 var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false;
 window.__resetGoogleLocal=function(){tk=null;tx=0;finishGoogleAuth(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){if(e.key==="gt"&&!e.newValue||e.key===null){tk=null;tx=0;}if(e.key==="agenda-logout-epoch"&&e.newValue){tk=null;tx=0;location.replace(location.pathname)}});

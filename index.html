@@ -164,7 +164,7 @@ function v2(){
  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a.base||"")||!a.pin||!a.spki||!Number.isSafeInteger(a.seq)||a.seq<1)throw Error("registro v2 inválido");
  if(a.pendingNew===true){
   if(a.key!==""||(!a.pendente&&!a.revogado)||a.pendente&&a.revogado)throw Error("journal novo inválido")
- }else if(!/^[\w-]{20,200}$/.test(a.key||"")||!a.dev)throw Error("registro v2 inválido");
+ }else if(!/^[\w-]{20,200}$/.test(a.key||"")||typeof a.dev!=="string"||!/^[A-Za-z0-9_-]{8,40}$/.test(a.dev))throw Error("registro v2 inválido");
  if(a.pendente&&(!/^[0-9a-f]{64}$/.test(a.pendente.key||"")||!/^[0-9a-f]{64}$/.test(a.pendente.h||"")||a.pendente.dev!==a.dev||!/^[0-9a-f]{32}$/.test(a.dev||"")&&a.pendingNew))throw Error("journal v2 inválido");
  return a
 }
@@ -208,6 +208,9 @@ function unb64u(s,n){
 }
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x));
 const hex=(x,n)=>typeof x==="string"&&x.length===n&&/^[0-9a-f]+$/.test(x);
+ // ID novo continua hex32; um ID legado não-hex só pode participar se for o MESMO ID
+ // previamente autenticado, fixado e armazenado na fase 1. Nunca confiar em ID vindo da URL.
+ const devPermitido=(dev,estado)=>hex(dev,32)||!!(estado&&estado.modo==="legacy"&&!estado.pendingNew&&estado.dev===dev&&typeof dev==="string"&&/^[A-Za-z0-9_-]{8,40}$/.test(dev));
 const pinFormato=p=>{try{return unb64u(p,32).length===32}catch(e){return false}};
 const baseValida=b=>typeof b==="string"&&/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/.test(b);
 const siteValido=s=>typeof s==="string"&&/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/.test(s);
@@ -235,7 +238,7 @@ async function anuncio(a,state,expectedSite,now){
 async function concessao(resp,pedido,estado,expectedSite,now){
  try{
   if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
-    !hex(pedido.dev,32)||!hex(pedido.h,64)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(pedido.expiry)||pedido.expiry<=now||
+    !devPermitido(pedido.dev,estado)||!hex(pedido.h,64)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(pedido.expiry)||pedido.expiry<=now||
     pedido.expiry>now+310||resp.status!=="aprovado"||resp.nonce!==pedido.nonce||resp.expiry!==pedido.expiry||pedido.consumido)return false;
   let chave=await importaFixada(estado.spki,estado.pin);
   return await verificaChave(chave,resp.sig,["esc-pair-v2",expectedSite,pedido.base,pedido.dev,pedido.h,pedido.nonce,pedido.expiry,"aprovado"])
@@ -244,7 +247,7 @@ async function concessao(resp,pedido,estado,expectedSite,now){
 async function revogacao(resp,pedido,estado,expectedSite,now){
  try{
   if(!estado||!pedido||!siteValido(expectedSite)||pedido.site!==expectedSite||!baseValida(pedido.base)||pedido.base!==estado.base||
-   !hex(pedido.dev,32)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(resp.expiry)||resp.expiry<=now||resp.expiry>now+310||
+   !devPermitido(pedido.dev,estado)||!hex(pedido.nonce,32)||!inteiro(now)||!inteiro(resp.expiry)||resp.expiry<=now||resp.expiry>now+310||
    resp.status!=="revogado"||resp.dev!==pedido.dev||resp.nonce!==pedido.nonce)return false;
   let chave=await importaFixada(estado.spki,estado.pin);
   return await verificaChave(chave,resp.sig,["esc-revoke-v2",expectedSite,pedido.base,pedido.dev,pedido.nonce,resp.expiry,"revogado"])
@@ -419,6 +422,7 @@ function registrarV2(a,raw,antes,g,cred,estado,pedido,grant){
   // O único envio da chave antiga/nova ocorre APÓS pin físico ou pin já persistido, assinatura e confirmação.
   // Confere acesso real antes de alterar a configuração. Falha de rede mantém tudo anterior.
   var finalCred=cred,modo=pedido?"paired":estado.modo||"legacy";
+  if(!finalCred||typeof finalCred.dev!=="string"||!/^[A-Za-z0-9_-]{8,40}$/.test(finalCred.dev))return recusar("Identificador anterior inválido. Não vou alterar a configuração.");
   try{
    if(!await comprovar(reval.base,finalCred))throw Error("Aparelho ainda não autorizado.")
   }catch(e){if(ativo(g))recusar("O servidor não confirmou seu aparelho. Nenhuma configuração foi salva. Se houver uma troca de chave pendente, retome em Aparelhos.");return}

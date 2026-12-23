@@ -60,7 +60,7 @@ async function pinFisico(t,value=pin){await t.btn("Conferir identidade").click()
  await Promise.all([t.page.waitForNavigation(),t.btn("Confirmar mudança").click()]);const next=await t.stored();assert.equal(next.base,renew);assert.equal(next.key,state.key);assert.equal(next.seq,2);await t.fim();
  t=await abrir(anuncio(base,1),{"agenda-bot-v2":JSON.stringify(next)});await t.dialog.getByText(/repetido/).waitFor();assert.equal(t.s.calls.filter(x=>x.base===base).length,0);await t.fim();
  // Actual Bot > Aparelhos entry; journal survives local quota failure after grant.
- const legacy={v:2,key:"chave-legada-ficticia-00000001",base,dev:"c".repeat(32),pin,spki,seq:1,nome:"Legado fictício",modo:"legacy",pendente:null};
+ const legacy={v:2,key:"chave-legada-ficticia-00000001",base,dev:"aparelho-antigo_5",pin,spki,seq:1,nome:"Legado fictício",modo:"legacy",pendente:null};
  t=await abrir(null,{"agenda-bot-v2":JSON.stringify(legacy)});
  async function aparelhos(){await t.page.locator('#nav [data-p="bot"]').click();await t.page.locator('#botp .bt [data-t="a"]').click()}
  await aparelhos();await t.page.getByRole("button",{name:"Reativar presencialmente"}).waitFor();assert.equal(await t.page.getByRole("button",{name:"Liberar",exact:true}).count(),0);const antesReativar=t.s.calls.length;await t.page.getByRole("button",{name:"Reativar presencialmente"}).click();assert(t.s.calls.slice(antesReativar).every(x=>x.p!=="/app/aparelhos"||!x.body));await t.page.getByRole("button",{name:"Trocar para chave individual"}).click();await t.btn("Iniciar").click();

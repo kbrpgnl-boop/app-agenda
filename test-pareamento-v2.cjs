@@ -28,6 +28,15 @@ const grant={status:"aprovado",nonce:pedido.nonce,expiry:pedido.expiry,sig:sign(
  assert(await PairV2.revogacao(rev,pedido,next,site,now));
  for(const r of [{...rev,dev:"e".repeat(32)},{...rev,nonce:"d".repeat(32)},{...rev,status:"negado"},{...rev,expiry:now}])assert.equal(await PairV2.revogacao(r,pedido,next,site,now),false);
  assert.equal(await PairV2.revogacao(grant,pedido,next,site,now),false);
+ // Nonhex legacy permitted ONLY for same previously-authenticated pin state, never for a new device.
+ const oldId="aparelho-antigo_5",oldPedido={...pedido,dev:oldId},oldState={...next,dev:oldId,modo:"legacy"};
+ const oldGrant={...grant,sig:sign(["esc-pair-v2",site,base,oldId,pedido.h,pedido.nonce,pedido.expiry,"aprovado"])};
+ const oldRevoke={...rev,dev:oldId,sig:sign(["esc-revoke-v2",site,base,oldId,pedido.nonce,rev.expiry,"revogado"])};
+ assert(await PairV2.concessao(oldGrant,oldPedido,oldState,site,now));assert(await PairV2.revogacao(oldRevoke,oldPedido,oldState,site,now));
+ for(const fake of [next,{...oldState,dev:"outro-aparelho_5"},{...oldState,pendingNew:true},{...oldState,modo:"paired"}]){
+  assert.equal(await PairV2.concessao(oldGrant,oldPedido,fake,site,now),false);
+  assert.equal(await PairV2.revogacao(oldRevoke,oldPedido,fake,site,now),false)
+ }
  // Python canonicalização e OpenSSL DER: confirmar independência do formato.
  const sig=Buffer.from(anuncio.sig,"base64url");
  const derInt=x=>{while(x.length>1&&x[0]===0)x=x.subarray(1);if(x[0]&128)x=Buffer.concat([Buffer.of(0),x]);return Buffer.concat([Buffer.of(2,x.length),x])};

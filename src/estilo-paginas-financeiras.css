@@ -20,6 +20,10 @@
 /* Controles secundários compactos, mantendo área de toque acessível. */
 .gact.gla{justify-content:flex-end;gap:4px;margin-top:8px}.gact.gla button,.gx-add-payment{flex:0 0 auto;min-height:44px;min-width:44px;padding:5px 9px;background:transparent;border-radius:9px;font-size:13px;font-weight:600;color:var(--mut)}.gact.gla button:active,.gx-add-payment:active{background:var(--chip);color:var(--fg)}.gx-add-payment{display:block;margin:4px 0 0 auto}
 
+/* Gastos por cartão: mesma aparência e proporção do resumo, com área de toque. */
+.g-card-grid>.g-card-quick{display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;min-width:0;min-height:44px;padding:8px 12px;border:0;border-radius:12px;box-sizing:border-box;background:var(--bg);color:var(--fg)}
+.g-card-quick .gx-quick-title{min-width:0}.g-card-quick small,.g-card-quick b{overflow-wrap:anywhere}.g-card-quick:active{background:var(--chip)}.g-card-quick:focus-visible{outline:2px solid var(--mut);outline-offset:-2px}
+.g-card-detail .gx-detail-total b{overflow-wrap:anywhere;min-width:0;text-align:right}.g-card-detail .srw>*{min-width:0;overflow-wrap:anywhere}.g-card-detail .srw b{text-align:right}.g-card-detail .gcat{cursor:default}
 /* Detalhamento do cartão de gastos adicionais: mesma proporção dos demais. */
 .g-budget-grid>.gx-quick{padding:8px 12px;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;background:var(--bg);border-radius:12px;box-sizing:border-box;border:0;color:var(--fg)}
 .gx-quick-title{display:flex;justify-content:space-between;align-items:center;gap:4px}.gx-quick-chevron{font-size:17px;line-height:1;color:var(--mut)}

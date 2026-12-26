@@ -20,7 +20,7 @@ async function abrir(hash="",ls=CFG,o={}){
   if(q.method()==="OPTIONS")return s.online?route.fulfill({status:204,headers:h}):route.abort();
   const w=q.headers();s.calls.push({host:u.host,m:q.method(),path:decodeURIComponent(u.pathname),key:w["x-key"],dev:w["x-dev"],nome:w["x-nome"]});
   if(!s.online)return route.abort("internetdisconnected");
-  if(u.host==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:"window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}}"});
+  if(u.host==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:o.enableDirectAuth?"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'token-ficticio',scope:o.scope,expires_in:3600})})}}}":"window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}}"});
   if(s.hook){const x=await s.hook(u,q);if(x)return route.fulfill({status:x.status||200,contentType:"application/json",headers:{...h,...(x.headers||{})},body:JSON.stringify(x.body)}).catch(()=>{})}
   return route.fulfill({contentType:"application/json",headers:h,body:JSON.stringify(q.method()==="POST"&&u.pathname.includes("/calendar/")?{id:q.postDataJSON()?.id||"fixture"}:u.pathname==="/ping"?{ok:true}:{items:u.pathname.includes("/primary/")?EVENTOS:[]})});
  });
@@ -193,24 +193,26 @@ for(const campo of ["bk","bu","dv"])for(const [onde,agir] of [
   await t.page.evaluate(([campo,cfg])=>{window.__trocaApos={campo,cfg}},[campo,B2]);
   await agir(t);await t.page.waitForTimeout(300);assert.equal((await t.ls()).bk,K2,"a troca simulada não ocorreu");await coerente(t);await t.fim()});
 
-caso("troca durante o teste de conexão: a operação segue só com o conjunto novo",async()=>{
+caso("troca durante o teste de conexão: não grava até nova operação explícita",async()=>{
  const t=await abrir("");await t.usou(BOT);const tr=trava();let preso=0;
  t.s.hook=async u=>{if(u.host===BOT&&u.pathname==="/ping"){preso++;await tr.p}};
  await t.page.evaluate(()=>window.__googleMode("auto"));const n=t.s.calls.length,r=chamar(t,"create_event",{summary:"x",...FAIXA});
- await ate(()=>preso,"ping");await trocarEmOutraAba(t);tr.soltar();await r;
- const g=t.s.calls.slice(n).filter(c=>c.m==="POST");assert.deepEqual(g.map(c=>[c.host,c.key]),[[NOVO,K2]]);await coerente(t);await t.fim()});
+ await ate(()=>preso,"ping");await trocarEmOutraAba(t);tr.soltar();assert((await r).erro);
+ const g=t.s.calls.slice(n).filter(c=>c.m==="POST");assert.equal(g.length,0,"troca de rota impede envio");
+ assert((await chamar(t,"create_event",{summary:"novo gesto",...FAIXA})).ok);
+ assert.deepEqual(t.s.calls.slice(n).filter(c=>c.m==="POST").map(c=>[c.host,c.key]),[[NOVO,K2]]);await coerente(t);await t.fim()});
 
-caso("leitura antiga do proxy é descartada e refeita no servidor novo",async()=>{
+caso("leitura antiga do proxy é descartada; novo pedido lê servidor novo",async()=>{
  const t=await abrir("");await t.usou(BOT);const tr=trava();let preso=0;
  t.s.hook=async u=>{if(!u.pathname.includes("/primary/"))return;if(u.host===BOT){preso++;await tr.p}return {body:{items:[{...EVENTOS[0],summary:marca(u,"Evento ")}]}}};
  const r=chamar(t,"bulk",{startTime:HOJE+"T00:00:00",endTime:"2099-01-01T00:00:00"});await ate(()=>preso,"leitura");
- await trocarEmOutraAba(t);tr.soltar();assert.deepEqual((await r).ok.m.map(e=>e.summary),["Evento NOVO"]);await coerente(t);await t.fim()});
+ await trocarEmOutraAba(t);tr.soltar();assert((await r).erro,"leitura de escopo vencido não retorna dados");const nova=await chamar(t,"bulk",{startTime:HOJE+"T00:00:00",endTime:"2099-01-01T00:00:00"});assert.deepEqual(nova.ok.m.map(e=>e.summary),["Evento NOVO"]);await coerente(t);await t.fim()});
 
-caso("gravação já enviada mantém o resultado e não é repetida no servidor novo",async()=>{
+caso("gravação já enviada fica sem confirmação quando rota muda e nunca é repetida",async()=>{
  for(const cai of [false,true]){const t=await abrir("");await t.usou(BOT);const tr=trava();let preso=0;
   t.s.hook=async(u,q)=>{if(q.method()==="POST"&&u.pathname.includes("/calendar/")){preso++;await tr.p;return cai?{status:500,body:{error:{message:"falhou"}}}:{body:{id:"criado"}}}};
   const r=chamar(t,"create_event",{summary:"x",...FAIXA});await ate(()=>preso,"gravação");await trocarEmOutraAba(t);tr.soltar();
-  assert.deepEqual(await r,cai?{erro:"falhou"}:{ok:{id:"criado"}});assert.equal(t.s.calls.filter(c=>c.m==="POST").length,1);await coerente(t);await t.fim()}});
+  assert((await r).erro,"rota alterada deve deixar resultado sem confirmação");assert.equal(t.s.calls.filter(c=>c.m==="POST").length,1);await coerente(t);await t.fim()}});
 
 for(const [nome,rota,aba,corpo] of [
  ["avisos","/app/novidades","n",u=>({itens:[{t:1,x:marca(u,"Aviso ")}]})],
@@ -261,7 +263,7 @@ caso("HTTP 302/307/308: nenhum endpoint autenticado segue redirecionamento",asyn
  // segundo request de redirect, inclusive quando o handler de rota não é chamado.
  for(const status of [302,307,308]){
   const init="("+function(){const f=window.fetch;window.__authRedirects=[];window.fetch=function(a,o){const r=new Request(a,o);if(r.headers.has("X-Key")||r.headers.has("Authorization"))window.__authRedirects.push({url:r.url,method:r.method,redirect:r.redirect});return f.call(this,a,o)}}+")()";
-  const t=await abrir("",{...CFG,gt:"token-ficticio",gx:String(Date.now()+3600000)},{init});
+  const t=await abrir("",CFG,{init,enableDirectAuth:true});
   try{
    await t.usou(BOT);await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
    const requests=[];t.ctx.on("request",q=>{if(new URL(q.url()).host===destino)requests.push(q.method())});
@@ -276,6 +278,9 @@ caso("HTTP 302/307/308: nenhum endpoint autenticado segue redirecionamento",asyn
    await t.page.getByText("fim do teste",{exact:false}).waitFor();
    await t.page.evaluate(()=>window.__googleMode("direct"));
    t.s.hook=async u=>u.host==="www.googleapis.com"?redir:undefined;
+   assert((await chamar(t,"create_event",{summary:"fixture",...FAIXA})).erro);
+   assert.equal(await t.page.evaluate(()=>window.__googleDirectReady()),false);
+   await t.page.getByRole("button",{name:"Entrar com Google"}).click();await t.page.waitForFunction(()=>window.__googleDirectReady());
    assert((await chamar(t,"create_event",{summary:"fixture",...FAIXA})).erro);
    const auth=await t.page.evaluate(()=>window.__authRedirects);
    assert(auth.some(x=>x.method==="POST")&&auth.some(x=>x.url.includes("/app/")));

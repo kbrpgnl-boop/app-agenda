@@ -28,7 +28,7 @@ async function abrir(o={}){
   if(m==="OPTIONS")return route.fulfill({status:204,headers:cors});
   s.calls.push({host:u.hostname,path:decodeURIComponent(u.pathname),m,key:q.headers()["x-key"],body:q.postData()});
   if(!s.online)return route.abort("internetdisconnected");
-  if(u.hostname==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:"token-ficticio",expires_in:3600}),5)})}}};`});
+  if(u.hostname==="accounts.google.com")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:"token-ficticio",scope:o.scope,expires_in:3600}),5)})}}};`});
   if(s.hook){const h=await s.hook(route,q,u,m,rep);if(h)return}
   if(u.hostname==="www.googleapis.com"){
    if(m==="GET"){const list=u.pathname.includes("/primary/")?structuredClone(s.events):[];if(s.listDelay)await sleep(s.listDelay);return rep(route,{items:list})}
@@ -48,7 +48,7 @@ async function abrir(o={}){
   return route.abort("blockedbyclient");
  }catch(e){s.errors.push("rota: "+e.message)}});
  const ls={"google-mode":"direct",gt:"token-ficticio",gx:String(Date.parse(o.now||NOW)+36e5),"agenda-nav":JSON.stringify({p:"ag",v:"m"}),dv:"a".repeat(32),...o.ls};
- await ctx.addInitScript(x=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null)localStorage.setItem(k,x[k])}},ls);
+ await ctx.addInitScript(x=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(x.gt&&Number(x.gx)>Date.now()&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Math.min(Number(x.gx)-120000,Date.now()+3480000),scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},ls);
  const page=await ctx.newPage();page.setDefaultTimeout(6000);if(o.clock!==false)await page.clock.install({time:new Date(o.now||NOW)});
  page.on("pageerror",e=>s.errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.goto(origin+"/app-agenda/"+(o.hash||""));
@@ -67,12 +67,14 @@ caso("AUT-1","link com #u: não troca o servidor do bot nem envia a chave guarda
   state:{hook:(r,q,u,m,rep)=>u.hostname.endsWith("trycloudflare.com")?(rep(r,u.pathname==="/ping"?{ok:true}:{items:[]}),true):false}});
  await sleep(1500);const vaz=t.s.calls.filter(c=>c.host===evil);await t.fechar();
  assert.equal(vaz.filter(c=>c.key===KEY).length,0,"o host do link recebeu X-Key em "+vaz.filter(c=>c.key===KEY).length+" chamadas: "+[...new Set(vaz.map(c=>c.path))].join(", "))});
-caso("AUT-2","login concluído depois do prazo de 35 s dispara a sincronização",async()=>{
+caso("AUT-2","login após espera permite sincronização explícita, sem consulta automática",async()=>{
  const t=await abrir({semSync:true,ls:{gt:null,gx:null},events:[ev("a","HC Campus","P1","2026-12-22T07:00","2026-12-22T19:00")]});
  await t.page.locator("#google-auth").waitFor();await t.page.clock.runFor(36000);await sleep(200);
- await t.page.locator("#google-auth button").click();await sleep(1000);await t.page.clock.runFor(5000);await sleep(500);
- const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length,st=await t.page.locator("#stat").textContent();await t.fechar();
- assert(n>0,"nenhuma leitura após o login; status: "+st)});
+ await t.page.locator("#google-auth button").click();await t.page.clock.runFor(100);await t.page.waitForFunction(()=>window.__googleDirectReady());
+ assert.equal(t.s.calls.filter(c=>c.host==="www.googleapis.com").length,0,"login não deve consultar sozinho");
+ assert.equal(await t.page.evaluate(()=>localStorage.getItem("gt")),null);
+ await t.page.locator("#sync").click();await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
+ const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length;await t.fechar();assert(n>0,"gesto explícito precisa consultar")});
 caso("AUT-3","existe uma forma de sair e apagar os dados deste aparelho",async()=>{
  const t=await abrir();await t.page.locator('#nav [data-p="aj"]').click();const x=await t.page.locator("#drawer").textContent();await t.fechar();
  assert(/sair|desconectar|apagar dados/i.test(x),"Ajustes não oferece saída")});
@@ -155,11 +157,14 @@ const fixaLs={"fx-workbook-v2":FIX,["agenda-fx-src-v1:"+FIX]:JSON.stringify({id:
 const fixaSh={[FIX]:{title:"Escala",tabs:{"Escala Fixa":gradeFixa()}}};
 caso("OFF-3","Escala Fixa salva continua acessível com o token vencido",async()=>{
  const t=await abrir({semSync:true,ls:{...fixaLs,gx:"1"}});await sleep(500);const v=await t.page.locator('#nav [data-p="fx"]').isVisible();await t.fechar();assert(v,"botão Escala fixa oculto")});
-caso("OFF-4","edição da Escala Fixa feita em queda de rede é enviada quando a conexão volta",async()=>{
+caso("OFF-4","edição da Escala Fixa fica na fila após reconectar e exige aceite no modo direto",async()=>{
  const t=await abrir({ls:fixaLs,sheets:fixaSh});await t.page.locator('#nav [data-p="fx"]').click();await sleep(700);
  await t.page.locator("#fx .fxc").nth(1).click();await t.ctx.setOffline(true);await t.page.clock.runFor(1500);await sleep(300);
  await t.ctx.setOffline(false);await sleep(500);await t.page.clock.runFor(10000);await sleep(700);
- const n=t.s.writes.length;await t.fechar();assert.equal(n,1,"nenhuma gravação após reconectar; a edição existe só na memória")});
+ assert.equal(t.s.writes.length,0,"não gravar automaticamente em modo direto");
+ const retry=t.page.getByRole("button",{name:"Sincronizar alterações",exact:true});await retry.waitFor({state:"visible"});await retry.click();
+ await t.page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith("agenda-sheet-v2-planilha-ficticia-fixa-0000000001:q:")));
+ const n=t.s.writes.length;await t.fechar();assert.equal(n,1,"aceite explícito envia exatamente uma gravação")});
 // ---------- Despesas ----------
 const gastos=()=>{const g=Array.from({length:42},()=>[]);g[0]=["Categoria","Total","Cartão","","","","Restante"];g[1]=["","","100","","","","900,00"];g[2]=["Alimentação","=C3","100"];return g};
 const finLs={gid:FIN,gl:JSON.stringify([{id:FIN,n:"Gastos 2026"}]),"agenda-nav":JSON.stringify({p:"sal",v:"m",fm:"gas",t:Date.parse(NOW)})};
@@ -224,9 +229,9 @@ caso("BOT-5","texto do bot com mais de 8.000 caracteres é exibido ou gera aviso
 caso("BOT-6","cópia de ontem não afirma 'Nada pendente de hoje'",async()=>{
  const t=await abrirBot("c",{"/app/pendencias":{itens:[{id:1,rot:"HC",desc:"pendência nova"}]}},{"bc_/app/pendencias":JSON.stringify({ts:Date.parse(NOW)-864e5,j:{itens:[]}})});
  const x=await t.txt();await t.fechar();assert(!/Nada pendente de hoje/.test(x),"o bot tem 1 pendência; a tela afirma que não há nenhuma hoje")});
-caso("BOT-7","erro 503 do bot em leitura da agenda recorre ao Google direto",async()=>{
+caso("BOT-7","erro 503 do bot pausa leitura sem fallback para Google direto",async()=>{
  const t=await abrir({semSync:true,ls:{"google-mode":"auto",bk:KEY,bu:BOT},state:{hook:(r,q,u,m,rep)=>{if(u.origin!==BOT)return false;if(u.pathname==="/ping")rep(r,{ok:true});else rep(r,{error:{message:"indisponível"}},503);return true}}});
- await sleep(1200);const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length,st=await t.page.locator("#stat").textContent();await t.fechar();assert(n>0,"Google direto não foi tentado; status: "+st)});
+ await sleep(1200);const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length,st=await t.page.locator("#stat").textContent(),bot=t.s.calls.filter(c=>c.host.endsWith("trycloudflare.com")&&c.path.startsWith("/calendar/")).length;await t.fechar();assert(bot>0,"a rota do bot precisa ser tentada");assert.equal(n,0,"sem fallback automático");assert(!/Sincronizado/.test(st),"falha não pode aparecer como sucesso")});
 caso("BOT-8","aviso de sucesso não aparece em vermelho de erro",async()=>{
  const t=await abrirBot("t",{"/app/acao/link":{ok:true}});await t.page.locator("#botp .bx",{hasText:"Reenviar link"}).click();await sleep(300);
  const c=await t.page.locator("#__wm").evaluate(x=>[x.textContent,x.style.backgroundColor]);await t.fechar();assert.notEqual(c[1],"rgb(198, 40, 40)",c.join(" | "))});
@@ -249,7 +254,7 @@ caso("CTL-2","título e observação com HTML são exibidos como texto",async()=
 caso("CTL-3","despesa que mudou na planilha gera conflito e não é sobrescrita",async()=>{
  const g=gastos(),t=await abrir({ls:finLs,sheets:{[FIN]:{title:"Gastos 2026",tabs:{"Gastos 01/12 - 31/12":g}}}});
  await t.page.locator("#sal button.gcat").first().click();await t.page.locator(".gmod input").first().fill("150");g[2][2]="777";
- await t.page.locator(".gmod .pri").click();await sleep(900);const w=t.s.writes.length,x=await t.page.locator("#sal").textContent();await t.fechar();assert.equal(w,0);assert.match(x,/Conflito/)});
+ await t.page.locator(".gmod .pri").click();await sleep(900);assert.equal(t.s.writes.length,0);await t.page.getByRole("button",{name:"Sincronizar agora",exact:true}).click();await t.page.waitForFunction(()=>/Conflito/.test(document.getElementById("sal").textContent));const w=t.s.writes.length,x=await t.page.locator("#sal").textContent();await t.fechar();assert.equal(w,0);assert.match(x,/Conflito/)});
 
 (async()=>{
  server=http.createServer((q,r)=>{const p=new URL(q.url,"http://x").pathname.replace("/app-agenda/","")||"index.html";if(!types[p]){r.writeHead(404);return r.end()}

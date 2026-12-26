@@ -109,11 +109,16 @@ async function fixedQueue(){
  const item=records[0];assert.deepEqual(item.cells[0],{tab:"Escala Fixa",r:10,c:2,val:"SC",old:"BP"});
  assert.equal(item.meta.kind,"fixa");store.set("fake-record",JSON.stringify(item));
  vm.runInContext(part(finance,"async function GWrite(","function GSLock("),c);
- raw.r[79][10]="";await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item}),/Layout/);assert.equal(writes.length,0);
+ const permit=()=>{};
+ await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item}),/Confirme a sessão/);assert.equal(writes.length,0);
+ await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item},()=>{throw Error("rota recusada")}),/rota recusada/);assert.equal(writes.length,0);
+ raw.r[79][10]="";await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item},permit),/Layout/);assert.equal(writes.length,0);
  raw.r[79][10]="ESCALA_FIXA_PESSOAL_V1";
- raw.r[10][2]="HC";await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item}),/Conflito/);assert.equal(writes.length,0);
- raw.r[10][2]="BP";await c.GWrite("fake-fixed",{key:"fake-record",item});assert.equal(writes.length,1);assert.deepEqual(JSON.parse(JSON.stringify(writes[0].data)),[{range:"'Escala Fixa'!C11",values:[["SC"]]}]);
- raw.r[10][2]="SC";await c.GWrite("fake-fixed",{key:"fake-record",item});assert.equal(writes.length,1,"valor confirmado não é reenviado");
+ raw.r[10][2]="HC";await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item},permit),/Conflito/);assert.equal(writes.length,0);
+ raw.r[10][2]="BP";await c.GWrite("fake-fixed",{key:"fake-record",item},permit);assert.equal(writes.length,1);assert.deepEqual(JSON.parse(JSON.stringify(writes[0].data)),[{range:"'Escala Fixa'!C11",values:[["SC"]]}]);
+ assert.equal(item.attempted,true);
+ await assert.rejects(c.GWrite("fake-fixed",{key:"fake-record",item},permit),/Envio anterior sem confirmação/);assert.equal(writes.length,1);
+ raw.r[10][2]="SC";await c.GWrite("fake-fixed",{key:"fake-record",item},permit);assert.equal(writes.length,1,"valor confirmado não é reenviado");
  console.log("OK: fila da escala fixa persiste esquema/identidade e recusa layout/conflito; não repete confirmação.");
 }
 async function sw(){

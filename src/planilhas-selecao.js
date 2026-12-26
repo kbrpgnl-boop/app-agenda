@@ -53,7 +53,7 @@ function FXPick(){
 function GSelect(id){
  if(GS.sid===id)return;
  GS.sid=id;GS.tabs=null;GS.tabsC=0;GS.d={};GS.tab=null;GS.mt=null;GS.title="";
- GS.err="";GS.et="";GS.offw=0;GS.stale=0;GS.busy=0;GS.pf=null;GS.rev=(GS.rev||0)+1;
+ GS.err="";GS.et="";GS.offw=0;GS.stale=0;GS.busy=0;GS.pf=null;delete GS.manualReadRev;GS.rev=(GS.rev||0)+1;
 }
 function GCh(id){
  try{

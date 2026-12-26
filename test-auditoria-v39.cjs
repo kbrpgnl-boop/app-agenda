@@ -48,11 +48,17 @@ async function abrir(o={}){
   return route.abort("blockedbyclient");
  }catch(e){s.errors.push("rota: "+e.message)}});
  const ls={"google-mode":"direct",gt:"token-ficticio",gx:String(Date.parse(o.now||NOW)+36e5),"agenda-nav":JSON.stringify({p:"ag",v:"m"}),dv:"a".repeat(32),...o.ls};
- await ctx.addInitScript(x=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(x.gt&&Number(x.gx)>Date.now()&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Math.min(Number(x.gx)-120000,Date.now()+3480000),scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},ls);
+ await ctx.addInitScript(x=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(x.gt&&Number(x.gx)>1&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Date.now()+3470000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},ls);
  const page=await ctx.newPage();page.setDefaultTimeout(6000);if(o.clock!==false)await page.clock.install({time:new Date(o.now||NOW)});
  page.on("pageerror",e=>s.errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.goto(origin+"/app-agenda/"+(o.hash||""));
- if(!o.semSync)await page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent),null,{timeout:8000});
+ if(!o.semSync){
+   const ready=await page.evaluate(()=>({mode:window.__googleMode(),ready:window.__googleDirectReady(),status:document.getElementById("stat").textContent}));
+   assert.equal(ready.mode,"direct","fixture de teste deve manter modo Google direto");
+   assert(ready.ready,"fixture de sessão não reconhecida: "+JSON.stringify(ready));
+   if(!/Sincronizado/.test(ready.status))await page.locator("#sync").click();
+   await page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent),null,{timeout:8000});
+ }
  return {ctx,page,s,fechar:()=>ctx.close()};
 }
 const abrirDia=(page,d)=>page.locator('#grid .dc[data-d="'+d+'"]').click({position:{x:15,y:8}});

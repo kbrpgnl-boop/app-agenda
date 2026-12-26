@@ -276,11 +276,19 @@ caso("HTTP 302/307/308: nenhum endpoint autenticado segue redirecionamento",asyn
    t.s.hook=async u=>u.host===BOT?redir:undefined;
    await abaBot(t,"t");await t.page.locator("#botp .bx",{hasText:"Testar conexão"}).click();
    await t.page.getByText("fim do teste",{exact:false}).waitFor();
-   await t.page.evaluate(()=>window.__googleMode("direct"));
-   t.s.hook=async u=>u.host==="www.googleapis.com"?redir:undefined;
-   assert((await chamar(t,"create_event",{summary:"fixture",...FAIXA})).erro);
+   // Return from the Bot diagnostic to the normal Agenda settings.
+   await t.page.locator('#botp .bh button[aria-label="Voltar"]').click();
+   await t.page.locator('#nav [data-p="aj"]').click();
+   await t.page.getByRole("button",{name:"Google direto",exact:true}).click();
+   assert.equal(await t.page.evaluate(()=>window.__googleMode()),"direct");
    assert.equal(await t.page.evaluate(()=>window.__googleDirectReady()),false);
-   await t.page.getByRole("button",{name:"Entrar com Google"}).click();await t.page.waitForFunction(()=>window.__googleDirectReady());
+   t.s.hook=async u=>u.host==="www.googleapis.com"?redir:undefined;
+   const prior=t.s.calls.filter(c=>c.host==="www.googleapis.com").length;
+   await t.page.locator("#drawer").getByRole("button",{name:"Sincronizar agora",exact:true}).click();
+   await t.page.locator("#google-auth").waitFor({state:"visible"});
+   assert.equal(t.s.calls.filter(c=>c.host==="www.googleapis.com").length,prior,"sessão não autorizada não consulta Google");
+   await t.page.locator("#google-auth button").click();
+   await t.page.waitForFunction(()=>window.__googleDirectReady());
    assert((await chamar(t,"create_event",{summary:"fixture",...FAIXA})).erro);
    const auth=await t.page.evaluate(()=>window.__authRedirects);
    assert(auth.some(x=>x.method==="POST")&&auth.some(x=>x.url.includes("/app/")));

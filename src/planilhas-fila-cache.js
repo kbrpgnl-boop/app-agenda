@@ -152,10 +152,11 @@ function GEnq(id,ch,meta){
  }
  return key;
 }
-async function GWrite(id,rec){
+async function GWrite(id,rec,permit){
+ if(typeof permit!=="function")throw new Error("Confirme a sessão e a planilha.");permit();
  var item=rec.item;
  if(!item)throw new Error("Há um registro de fila ilegível. Nenhuma alteração desse registro foi enviada.");
- if(item.meta&&item.meta.kind==="fixa"){if(!FXIsConfirmed(id))throw Error("Confirme a planilha independente da Escala Fixa para retomar.");var raw=await GC("get_grid",{spreadsheetId:id,range:"'Escala Fixa'!A1:K80"}),p=FXParse(raw);if(!FXMarker(raw)||!p||JSON.stringify(p.loc)!==JSON.stringify(item.meta.layout))throw Error("Layout da Escala Fixa mudou; edição continua guardada.");}
+ if(item.meta&&item.meta.kind==="fixa"){if(!FXIsConfirmed(id))throw Error("Confirme a planilha independente da Escala Fixa para retomar.");var raw=await GC("get_grid",{spreadsheetId:id,range:"'Escala Fixa'!A1:K80"}),p=FXParse(raw);permit();if(!FXMarker(raw)||!p||JSON.stringify(p.loc)!==JSON.stringify(item.meta.layout))throw Error("Layout da Escala Fixa mudou; edição continua guardada.");}
  var cells=item.cells.map(function(c){
   if(!c||typeof c.tab!=="string"||!c.tab||!Number.isSafeInteger(c.r)||c.r<0||
      !Number.isSafeInteger(c.c)||c.c<0||typeof c.old!=="string"||typeof c.val!=="string")
@@ -166,7 +167,7 @@ async function GWrite(id,rec){
  for(var p=0;p<cells.length;p+=8){
   var group=cells.slice(p,p+8);
   var part=await Promise.all(group.map(async function(c){
-   var o=await GC("get_grid",{spreadsheetId:id,range:c.range,only:"r"});
+   permit();var o=await GC("get_grid",{spreadsheetId:id,range:c.range,only:"r"});permit();
    if(!o||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
    return o.r[0]&&o.r[0][0];
   }));
@@ -181,18 +182,24 @@ async function GWrite(id,rec){
   if(cur!==c.old)throw new Error("Conflito em "+c.range+": a planilha mudou. A edição continua guardada.");
   rest.push({range:c.range,values:[[c.val]]});
  }
- if(!rest.length)return;
- if(item.attempted&&already)throw new Error("Há valores diferentes na planilha após uma tentativa de envio. Confira a edição guardada antes de reenviar.");
+ permit();if(!rest.length)return;
+ if(item.attempted)throw new Error("Envio anterior sem confirmação. Valores precisam de revisão antes de novo envio; edição continua guardada.");
  if(localStorage.getItem(rec.key)===null)return;
  item.attempted=true;
  localStorage.setItem(rec.key,JSON.stringify(item));
- await GC("batch_update",{spreadsheetId:id,data:rest});
+ permit();await GC("batch_update",{spreadsheetId:id,data:rest,routeCheck:permit});permit();
 }
 function GSLock(id,fn){
- return navigator.locks&&navigator.locks.request?
-  navigator.locks.request("agenda-sheet-sync-v2-"+id,fn):fn();
+ var message="Este navegador não oferece trava segura; fila mantida. Use um navegador compatível para sincronizar.";
+ var entered=false;
+ try{
+  if(!navigator.locks||typeof navigator.locks.request!=="function")return Promise.reject(new Error(message));
+  return Promise.resolve(navigator.locks.request("agenda-sheet-sync-v2-"+id,{ifAvailable:true},function(lock){
+   entered=true;if(!lock)throw new Error("Outra aba está sincronizando. Pendências guardadas; tente mais tarde.");return fn();
+  })).catch(function(e){if(!entered)throw new Error(message);throw e});
+ }catch(e){return Promise.reject(new Error(message))}
 }
-function GSync(id){
+function GSync(id,explicit){
  if(id===undefined)id=GID();
  if(!id||!navigator.onLine||!b.mcp)return Promise.resolve();
  if(GSSync[id])return GSSync[id];
@@ -200,10 +207,12 @@ function GSync(id){
  var done=0;
  var p=Promise.resolve().then(function(){
   return GSLock(id,async function(){
+   if(typeof window.__googleSheetPermit!=="function")throw new Error("Não foi possível confirmar a rota da planilha.");
+   var route=window.__googleSheetPermit(id,explicit===true),permit=function(requestId){route(requestId);if(id!==GID()&&id!==FXSel())throw new Error("A planilha selecionada mudou. Pendências guardadas.")};
    // Releia a fila após cada confirmação. Só remova o registro confirmado.
    while(navigator.onLine&&done<50){
     var r=GRecords(id)[0];if(!r)break;
-    await GWrite(id,r);
+    permit();await GWrite(id,r,permit);permit();
     localStorage.removeItem(r.key);done++;GPendingSchedule();
    }
    delete GSQStatus[id];
@@ -233,8 +242,10 @@ window.addEventListener("online",function(){
  if(b.page==="sal"){
   GS.stale=1;GS.err="";GS.et="";GS.offw=0;
   Re()
- }
+ }else if(b.page==="fx")Le();
 });
+// Atualiza apenas o estado visual do botão; a fila continua guardada até o aceite.
+window.addEventListener("offline",function(){if(b.page==="fx")Le()});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
 var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
@@ -301,6 +312,9 @@ function GQueueView(id){
 }
 function GBan(e){
  var id=GID(), list=GRecords(id), old=GLegacy();
+ var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
+ if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
+ if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");
  if(old){
   var exp=h("button","btn2","Baixar pendências antigas");
   exp.onclick=function(){
@@ -313,7 +327,7 @@ function GBan(e){
  if(!list.length)return;
  var s=GINFO(e,GSQStatus[id]||("Há "+list.length+" operação(ões) aguardando esta planilha."));
  var see=h("button","btn2","Ver alterações");see.onclick=function(){GQueueView(id)};s.appendChild(see);
- if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id)};s.appendChild(bt)}
+ if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}
 }
 function GOff(e,D){
  if(D.off||!navigator.onLine){GINFO(e,D.r?"Cópia salva. Alterações ficam neste aparelho até a sincronização.":"Cópia salva (somente leitura).");return}

@@ -44,7 +44,7 @@ async function run(){
   await ctx.addInitScript(({key,tunnel,dev})=>{
    if(location.pathname!=="/app-agenda/"||localStorage.getItem("cache-fixture-init"))return;
    localStorage.setItem("cache-fixture-init","1");localStorage.setItem("bk",key);localStorage.setItem("bu",tunnel);localStorage.setItem("dv",dev);
-   localStorage.setItem("gt","fake-token");localStorage.setItem("gx",String(Date.now()+3600000));localStorage.setItem("google-mode","direct");
+   sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:"fake-token",until:Date.now()+3480000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:""}));localStorage.setItem("google-mode","direct");
   },{key,tunnel,dev});
   const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));await page.goto(url);

@@ -49,7 +49,7 @@ function inspect(expect,month){
 async function output(html,month,width,height,theme,expect){
  const [year,m]=month.split("-").map(Number);
  const d=fs.mkdtempSync(path.join(os.tmpdir(),"agenda-cal-"));
- const init='<script>localStorage.setItem("google-mode","direct");localStorage.setItem("gt","fixture-only");localStorage.setItem("gx",String(Date.now()+3600000));localStorage.setItem("agenda-nav",JSON.stringify({p:"ag",v:"m",y:'+year+',m:'+(m-1)+',t:Date.now()}));</script>';
+ const init='<script>localStorage.setItem("google-mode","direct");sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:"fixture-only",until:Date.now()+3480000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:""}));localStorage.setItem("agenda-nav",JSON.stringify({p:"ag",v:"m",y:'+year+',m:'+(m-1)+',t:Date.now()}));</script>';
  const test='<script>setTimeout(()=>{let result;try{result=('+inspect.toString()+')('+expect+', '+JSON.stringify(month)+')}catch(e){result={error:String(e)}}document.documentElement.dataset.result=JSON.stringify(result)},1600)</script>';
  const f=path.join(d,"index.html");
  try{

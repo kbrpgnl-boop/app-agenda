@@ -91,6 +91,90 @@ function GXQuickDialog(data,D,cur,tab,trigger){
  sheet.onkeydown=function(ev){if(ev.key==="Escape"){ev.preventDefault();dismiss()}else if(ev.key==="Tab"){ev.preventDefault();close.focus({preventScroll:true})}};
  document.body.appendChild(overlay);close.focus({preventScroll:true})
 }
+// Detalhamento somente leitura: mesma coluna e mesmas linhas da tabela principal.
+// Valores formatados em centavos, sem somar números de ponto flutuante.
+function GCardCents(value){
+ var s=String(value==null?"":value).trim().replace(/\u2212/g,"-");
+ if(/^(?:R\$\s*)?[-–—]$/.test(s))return 0;
+ if(!s)return null;
+ var sign=1,m=/^\((.*)\)$/.exec(s),signed=false;
+ if(m){sign=-1;s=m[1].trim();signed=true}
+ if(/^[+-]/.test(s)){if(signed)return null;sign=s[0]==="-"?-1:1;s=s.slice(1).trim();signed=true}
+ s=s.replace(/^R\$\s*/,"");
+ if(/^[+-]/.test(s)){if(signed)return null;sign=s[0]==="-"?-1:1;s=s.slice(1).trim()}
+ var p=/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(s);
+ if(!p)p=/^(\d+)\.(\d{1,2})$/.exec(s);
+ if(!p)return null;
+ var whole=Number(p[1].replace(/\./g,"")),part=Number((p[2]||"").padEnd(2,"0"));
+ var cents=whole*100+part;
+ return Number.isSafeInteger(cents)?sign*cents:null
+}
+function GCardBreakdown(D,c){
+ if(!D||!Array.isArray(D.f)||D.f.length<2||!Number.isInteger(c)||c<2||c>6||!GIC(D,c))return null;
+ var total=GCardCents(Gf(D,1,c)),rows=[],byName=new Map(),sum=0,missing=0,categoryRows=GCatRows(D);
+ // Se a lista parar por ausência da fórmula B numa linha plausível de categoria, não confirme o total.
+ var stop=categoryRows.length?categoryRows[categoryRows.length-1]+1:2;
+ var incomplete=!!(D.r&&Gf(D,stop,0)&&!GRw(D,stop,1)&&(GCardCents(Gf(D,stop,1))!==null||Gf(D,stop,c)!==""));
+ categoryRows.forEach(function(r){
+  var name=Gf(D,r,0),formatted=Gf(D,r,c),raw=GRw(D,r,c);
+  var fr=D.f[r],rr=D.r&&D.r[r],cached=D.off||D.cc||!D.r;
+  // Na cópia, só uma célula explicitamente presente pode representar vazio/zero.
+  var known=Array.isArray(fr)&&c<fr.length&&Object.prototype.hasOwnProperty.call(fr,c)||Array.isArray(rr)&&c<rr.length&&Object.prototype.hasOwnProperty.call(rr,c)||!cached&&Array.isArray(rr);
+  var cents=formatted?GCardCents(formatted):raw===""&&known?0:null;
+  if(cents===null){missing++;return}
+  if(!cents)return;
+  if(!Number.isSafeInteger(sum+cents)){missing++;return}
+  var item=byName.get(name);
+  if(item&&!Number.isSafeInteger(item.cents+cents)){missing++;return}
+  sum+=cents;
+  if(item){item.cents+=cents;item.lines++}
+  else{item={name:name,cents:cents,lines:1};byName.set(name,item);rows.push(item)}
+ });
+ rows.sort(function(a,b){return b.cents-a.cents||a.name.localeCompare(b.name,"pt-BR")});
+ return {name:Gf(D,0,c),total:total,rows:rows,sum:sum,missing:missing,incomplete:incomplete,ok:total!==null&&!missing&&!incomplete&&sum===total}
+}
+function GCardQuick(D,c,cur,tab){
+ var name=Gf(D,0,c),shown=Gm(Gf(D,1,c)),data=GCardBreakdown(D,c)||{name:name,total:null,rows:[],sum:0,missing:1,ok:false},bt=h("button","g-card-quick");bt.type="button";
+ bt.setAttribute("aria-haspopup","dialog");bt.setAttribute("aria-label",name+": "+shown+". Ver categorias");
+ var title=h("span","gx-quick-title");title.append(h("small","",name),h("span","gx-quick-chevron","›"));
+ bt.appendChild(title);bt.appendChild(h("b","",shown));
+ bt.onclick=function(){GCardDialog(data,D,cur,tab,bt,shown)};return bt
+}
+function GCardDialog(data,D,cur,tab,trigger,shown){
+ if(!data)return;
+ var overlay=h("div","gmod gcycle-modal gx-detail-modal"),sheet=h("div","gcycle-sheet gx-detail-sheet g-card-detail");overlay.appendChild(sheet);
+ sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","Gastos por cartão · "+data.name);
+ var head=h("div","gcycle-head"),title=h("div"),close=h("button","gcycle-close","×");close.type="button";close.setAttribute("aria-label","Fechar detalhes");
+ var label=cur?GCycleLabel(cur)+(cur.e&&!cur.pad&&!cur.gen?" "+cur.e.slice(0,4):""):String(tab||"").replace(/^Gastos\s+/i,"");
+ title.appendChild(h("h3","",data.name));
+ if(label)title.appendChild(h("p","gcycle-hint",label+(cur&&GCycleRange(cur)?" · "+GCycleRange(cur):"")));
+ head.appendChild(title);head.appendChild(close);sheet.appendChild(head);
+ var total=h("div","gx-detail-total");total.append(h("small","","Total do cartão na planilha"),h("b","",shown));sheet.appendChild(total);
+ if(D.off||D.cc||!D.r)sheet.appendChild(h("div","sm","Dados disponíveis na cópia salva; podem estar desatualizados."));
+ if(data.rows.length){
+  var list=h("div","gx-detail-list");
+  data.rows.forEach(function(x){GXRow(list,x.name,x.cents/100,x.lines>1?x.lines+" linhas da mesma categoria":"")});
+  sheet.appendChild(list)
+ }else if(data.ok)sheet.appendChild(h("p","sm","Nenhum gasto neste cartão neste ciclo."));
+ var sum=h("div","gx-detail-total");sum.append(h("small","","Soma das categorias"+(data.missing||data.incomplete?" legíveis":"")),h("b","",ue(data.sum/100)));sheet.appendChild(sum);
+ if(!data.ok){
+  var note="Não foi possível conferir a composição do total com os dados disponíveis.";
+  if(data.missing)note+=" "+data.missing+" "+(data.missing===1?"valor não pôde ser lido.":"valores não puderam ser lidos.");
+  if(data.incomplete)note+=" A lista de categorias pode estar incompleta: faltou a fórmula de identificação de uma linha."; 
+  if(data.total!==null&&!data.missing&&!data.incomplete&&Number.isSafeInteger(data.total-data.sum))note+=" Diferença entre o total informado e a soma: "+ue((data.total-data.sum)/100)+".";
+  var warn=h("p","gx-detail-note",note+" Confira a planilha; nenhum valor foi ajustado.");
+  warn.setAttribute("role","status");sheet.appendChild(warn)
+ }else sheet.appendChild(h("p","gx-detail-note","A soma das categorias confere com o total informado."));
+ function dismiss(){overlay.remove();if(trigger&&trigger.isConnected)trigger.focus({preventScroll:true})}
+ close.onclick=dismiss;overlay.onclick=function(ev){if(ev.target===overlay)dismiss()};
+ sheet.onkeydown=function(ev){if(ev.key==="Escape"){ev.preventDefault();dismiss()}else if(ev.key==="Tab"){ev.preventDefault();close.focus({preventScroll:true})}};
+ document.body.appendChild(overlay);close.focus({preventScroll:true})
+}
+function GCardSection(e,D,cur,tab){
+ var ch=h("div","gchips g-card-grid");
+ for(var c=2;c<=6;c++)if(GIC(D,c))ch.appendChild(GCardQuick(D,c,cur,tab));
+ if(ch.children.length){var box=h("div","sh");box.appendChild(h("h4","","Gastos por cartão"));box.appendChild(h("div","gcategory-hint","Toque em um cartão para ver as categorias"));box.appendChild(ch);e.appendChild(box)}
+}
 // Identifica a reserva pelo cabeçalho e pelas referências da fórmula, sem confundir pagamentos.
 function GXReserveInfo(D){
  var header=null;

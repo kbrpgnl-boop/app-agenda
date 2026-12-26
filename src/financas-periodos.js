@@ -81,6 +81,15 @@ async function GLoadTab(tab,rng,id,rev){
  }
 }
 function GMT(tabs,title){var Y=+((title||"").match(/20\d\d/)||[v.slice(0,4)])[0],o=[],pad=null,MS={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};function mn(w){return MS[String(w).toLowerCase().slice(0,3)]||0}tabs.forEach(function(t){var tt=String(t).trim(),m=/^Gastos\s+(\d\d)\/(\d\d)\s*-\s*(\d\d)\/(\d\d)$/.exec(tt),a1,a2,z1,z2;if(m){a1=+m[1];a2=+m[2];z1=+m[3];z2=+m[4]}else{m=/^Gastos\s+(\d{1,2})\s*(?:de\s+)?([a-zçã]+)\s*(?:-|–|a)\s*(\d{1,2})\s*(?:de\s+)?([a-zçã]+)/i.exec(tt);if(m&&mn(m[2])&&mn(m[4])){a1=+m[1];a2=mn(m[2]);z1=+m[3];z2=mn(m[4])}else{/padr[aã]o/i.test(tt)&&!pad&&(pad=t);return}}o.push({t:t,a:d(a1)+"/"+d(a2),z:d(z1)+"/"+d(z2),s:(a2<=z2?Y:Y-1)+"-"+d(a2)+"-"+d(a1),e:Y+"-"+d(z2)+"-"+d(z1)})});o.length||tabs.forEach(function(t){/^(sal[aá]rio|investimento|resumo|tabela)/i.test(String(t).trim())||o.push({t:t,a:t,z:"",s:"",e:"",gen:1})});o.sort(function(a,c){return a.e<c.e?-1:a.e>c.e?1:0});var cur=null;o.forEach(function(x){x.s<=v&&v<=x.e&&(cur=x)});cur||o.forEach(function(x){x.s<=v&&(cur=x)});o.cur=cur||o[o.length-1]||null;pad&&o.push({t:pad,a:"Gastos",z:"Padrão",s:"",e:"",pad:1});return o}
+// Recupera somente a leitura, por um gesto explícito de sincronização.
+// Uma falha anterior ao login não deve deixar a aba financeira bloqueada até recarregar.
+function GManualReadRefresh(){
+ var id=GID();if(!id||GS.sid!==id||!navigator.onLine)return;
+ if(GS.busy){GS.manualReadRev=GS.rev;return}
+ if(!GS.err&&GS.tabs&&!GS.tabsC&&!Object.values(GS.d).some(function(d){return d.off}))return;
+ GS.err="";GS.et="";GS.stale=1;GS.offw=0;
+ if(b.page==="sal")Re();
+}
 async function GEns(){
  var id=GID();if(!id)return;
  GSelect(id);GPref(id);if(GS.busy)return;
@@ -122,6 +131,10 @@ async function GEns(){
  }catch(x){
   if(GID()===id&&GS.rev===rev){GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
  }finally{
-  if(GS.rev===rev){GS.busy=0;if("sal"===b.page)Re()}
+  if(GS.rev===rev){
+   GS.busy=0;
+   if(GS.manualReadRev===rev){delete GS.manualReadRev;GManualReadRefresh()}
+   if("sal"===b.page)Re();
+  }
  }
 }

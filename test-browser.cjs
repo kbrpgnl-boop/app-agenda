@@ -82,7 +82,7 @@ async function run(){
    if(method==="OPTIONS")return route.fulfill({status:204,headers:cors});
    calls.push({origin:u.origin,path:u.pathname,method});
    if(offline)return route.abort("internetdisconnected");
-   if(u.hostname==="accounts.google.com"&&u.pathname==="/gsi/client")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>{if(window.__fixtureDenyGoogle){window.__fixtureDenyGoogle=false;o.error_callback({type:"popup_closed"});window.__fixtureAuthDenied=true;}else{o.callback({access_token:"${fakeToken}",expires_in:3600})}},0)})}}};`});
+   if(u.hostname==="accounts.google.com"&&u.pathname==="/gsi/client")return route.fulfill({contentType:"text/javascript",body:`window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>setTimeout(()=>{if(window.__fixtureDenyGoogle){window.__fixtureDenyGoogle=false;o.error_callback({type:"popup_closed"});window.__fixtureAuthDenied=true;}else{o.callback({access_token:"${fakeToken}",scope:o.scope,expires_in:3600})}},0)})}}};`});
    if(method==="GET"&&u.hostname==="www.googleapis.com"&&u.pathname.includes("/calendar/v3/calendars/")){
      assert.equal(req.headers().authorization,"Bearer "+fakeToken);
      if(calendarMode!=="normal"&&u.pathname.includes("/primary/events")){
@@ -166,7 +166,9 @@ async function run(){
   assert.equal(await page.evaluate(()=>localStorage.getItem("gt")),null);
   assert(!calls.some(x=>x.path.includes("/calendar/")||x.origin==="https://sheets.googleapis.com"),"denial must not reach provider");
   await page.getByRole("button",{name:"Entrar com Google"}).click();
-  await page.waitForFunction(()=>!!localStorage.getItem("gt"));
+  await page.waitForFunction(()=>window.__googleDirectReady());
+  assert.equal(await page.evaluate(()=>localStorage.getItem("gt")),null);
+  assert(await page.evaluate(()=>!!sessionStorage.getItem("agenda-google-tab-v2")));
   await page.locator("#sync").click();
   await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
   assert(calls.some(x=>x.path.includes("/calendar/"))); assert(!calls.some(x=>x.origin===tunnel));

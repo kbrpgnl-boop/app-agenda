@@ -4,7 +4,7 @@ const text=fs.readFileSync(require("node:path").join(__dirname,"src/sincronizaca
 const part=(a,b)=>{const i=text.indexOf(a),j=text.indexOf(b,i+1);assert(i>=0&&j>i);return text.slice(i,j)};
 const calls=[], ls=new Map([["gt","signed-in-a"],["google-mode","direct"]]);
 let provider=async()=>({items:[]});
-const ctx=vm.createContext({window:{},localStorage:{getItem:k=>ls.get(k)??null},tk:"signed-in-a",tx:10,
+const ctx=vm.createContext({window:{},localStorage:{getItem:k=>ls.get(k)??null},tk:"signed-in-a",tx:10,authGeneration:1,epoch:()=>ls.get("agenda-logout-epoch")||"",
  googleMode:()=>ls.get("google-mode"),proxyScope:()=>({key:ls.get("bk"),base:ls.get("bu")}),
  URLSearchParams,gf:async(url,opts)=>{calls.push([new URL(url),opts]);return provider(url,opts)},sheetsBatch:async()=>({ok:true})});
 vm.runInContext(part("var CB=","async function sheetsBatch(")+part("function checkedCall(","if('serviceWorker'"),ctx);
@@ -36,7 +36,8 @@ async function main(){
  provider=async(_url,opts)=>{if(opts?.method)return null;await blocker;return {items:[]}};
  calls.length=0;
  const old=bulk(a);await wait();
- ls.set("gt","signed-in-b");
+ // LAB03 changes auth generation on new direct authorization; legacy gt is not adopted.
+ ctx.tk="signed-in-b";ctx.authGeneration++;ctx.tx=20;
  const next=bulk(a);await wait();assert.equal(calls.filter(c=>!c[1]?.method).length,4,"new credential cannot reuse old read");
  await edit();
  const post=bulk(a);await wait();assert.equal(calls.filter(c=>!c[1]?.method).length,6,"post-mutation requests cannot reuse old read");

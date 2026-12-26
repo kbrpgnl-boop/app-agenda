@@ -324,22 +324,24 @@ var CID='449783441126-bsv0p9sm469ii1l5q6uabdfef4hlfesa.apps.googleusercontent.co
 // links-configuracao.js já leu e retirou o fragmento antes de iniciar qualquer biblioteca externa.
 if(!/(^#|&)[kugs]:/.test(location.hash)){var gis=document.createElement("script");gis.src="https://accounts.google.com/gsi/client";gis.async=true;document.head.appendChild(gis)}
 var tk=null,tx=0,tc=null,waiters=[],bar=null,authTimer=null,authInFlight=false,authGeneration=0;
-var authState="reauth",authMessage="Entre com a mesma conta Google e depois sincronize.",SESSAO="agenda-google-sessao-v1",directDenied=Object.create(null);
+var authState="reauth",authMessage="Entre com a mesma conta Google e depois sincronize.",TAB_TOKEN="agenda-google-tab-v2",directDenied=Object.create(null);
 function epoch(){try{return localStorage.getItem("agenda-logout-epoch")||""}catch(e){return ""}}
+// Marca sem segredo: muda a cada login, para nenhuma aba seguir com o token (e a conta) de antes.
+function login(){try{return localStorage.getItem("agenda-google-login")||""}catch(e){return ""}}
 function directReady(){return !!tk&&Number.isFinite(tx)&&Date.now()<tx}
 window.__googleDirectReady=directReady;
-function dropSaved(){try{localStorage.removeItem(SESSAO)}catch(e){}}
-// Sem "all", uma aba só apaga o token que ela mesma usa: não derruba o login mais novo de outra.
-function resetDirect(err,all){try{if(all||tk&&JSON.parse(localStorage.getItem(SESSAO)).token===tk)dropSaved()}catch(e){}authGeneration++;tk=null;tx=0;tc=null;directDenied=Object.create(null);authState="reauth";authMessage="Entre com a mesma conta Google e depois sincronize.";finishGoogleAuth(err)}
-window.__resetGoogleLocal=function(){resetDirect(new Error("Sessão local encerrada."),true);};
+function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN)}catch(e){}}
+function resetDirect(err){authGeneration++;tk=null;tx=0;tc=null;clearTab();directDenied=Object.create(null);authState="reauth";authMessage="Entre com a mesma conta Google e depois sincronize.";finishGoogleAuth(err)}
+window.__resetGoogleLocal=function(){resetDirect(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){
- if(e.key===null||e.key==="agenda-logout-epoch"&&e.newValue){resetDirect(new Error("Sessão local encerrada."),true);if(e.key==="agenda-logout-epoch")location.replace(location.pathname);return}
- if(e.key==="gt"||e.key==="gx")resetDirect(new Error("Sessão Google alterada em outra aba."));
+ if(e.key===null||e.key==="agenda-logout-epoch"&&e.newValue){resetDirect(new Error("Sessão local encerrada."));if(e.key==="agenda-logout-epoch")location.replace(location.pathname);return}
+ if(e.key==="gt"||e.key==="gx"||e.key==="agenda-google-login"&&e.newValue&&tk)resetDirect(new Error("Sessão Google alterada em outra aba."));
  // Outra aba trocou de modo: largar sessão e rota antigas. A fila de edições não é tocada.
  if(e.key==="google-mode"&&(e.oldValue==="direct")!==(e.newValue==="direct")){resetDirect(new Error("Modo Google alterado."));pxMemo=null;pxFlight=null;pxServices=Object.create(null);ov(false);if(window.__vistosModo)window.__vistosModo()}
 });
-// Fechar e reabrir o app mantém o token até vencer (menos de 1 h). Aberto por outra página não adota nem grava.
-try{sessionStorage.removeItem("agenda-google-tab-v2");var saved=JSON.parse(localStorage.getItem(SESSAO)||"null");if(saved){if(typeof saved.token==="string"&&saved.token&&saved.scope===SC&&saved.logout===epoch()&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+3480000){if(!window.opener){tk=saved.token;tx=saved.until;authState="direct";authMessage=""}}else dropSaved()}}catch(e){dropSaved()}
+// Recarregar a mesma aba preserva sessão até o vencimento; nova aba sem registro não adota gt/gx legado.
+try{localStorage.removeItem("agenda-google-sessao-v1")}catch(e){} // candidato não publicado: apagar, sem migrar
+try{var saved=JSON.parse(sessionStorage.getItem(TAB_TOKEN)||"null");if(!window.opener&&saved&&typeof saved.token==="string"&&saved.token&&saved.scope===SC&&saved.logout===epoch()&&(saved.login||"")===login()&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+3480000){tk=saved.token;tx=saved.until;authState="direct";authMessage=""}else clearTab()}catch(e){clearTab()}
 function ov(show,msg){
 if(!bar){bar=document.createElement('div');bar.id='google-auth';bar.style.cssText='position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom));z-index:99999;padding:12px 16px;background:#1a73e8;color:#fff;font:600 15px system-ui,sans-serif;text-align:center;display:none;box-shadow:0 -2px 12px rgba(0,0,0,.3)';
 var b=document.createElement('button');b.textContent='Entrar com Google';b.style.cssText='margin-left:10px;padding:8px 14px;border:0;border-radius:18px;background:#fff;color:#1a73e8;font:700 14px system-ui,sans-serif';
@@ -354,7 +356,8 @@ function initC(generation,logout){
   if(!authInFlight||generation!==authGeneration||logout!==epoch()||googleMode()!=="direct")return;
   if(!validGrant(r)){blockedAuth("permissions","Google não confirmou todas as permissões necessárias (Agenda e Sheets). Sincronização pausada.");return}
   tk=r.access_token;tx=Date.now()+(Number(r.expires_in)-120)*1000;authState="direct";authMessage="";
-  try{if(!window.opener)localStorage.setItem(SESSAO,JSON.stringify({token:tk,until:tx,scope:SC,logout:logout}))}catch(e){}
+  var marca=Date.now()+"-"+Math.random().toString(36).slice(2);try{localStorage.setItem("agenda-google-login",marca)}catch(e){}
+  try{if(!window.opener)sessionStorage.setItem(TAB_TOKEN,JSON.stringify({token:tk,until:tx,scope:SC,logout:logout,login:marca}))}catch(e){}
   finishGoogleAuth();ov(false);
   // Só troca o texto do aviso: não redesenha nem sincroniza; novo gesto inicia a sincronização.
   document.querySelectorAll("[data-google-aviso]").forEach(function(a){a.firstChild.textContent="Google conectado. A fila continua guardada; toque em Sincronizar agora."});
@@ -374,7 +377,7 @@ function need(){if(directReady())return Promise.resolve();if(navigator.onLine===
 // Modo automático: sessão do bot quando disponível; Google direto quando não estiver.
 var pxMemo=null,pxFlight=null,pxServices=Object.create(null);
 function googleMode(){return localStorage.getItem("google-mode")==="direct"?"direct":"auto"}
-window.__googleMode=function(value){if(value==="auto"||value==="direct"){if(googleMode()!==value)resetDirect(new Error("Modo Google alterado."),true);localStorage.setItem("google-mode",value);pxMemo=null;pxFlight=null;pxServices=Object.create(null);ov(false);if(window.__vistosModo)window.__vistosModo()}return googleMode()};
+window.__googleMode=function(value){if(value==="auto"||value==="direct"){if(googleMode()!==value)resetDirect(new Error("Modo Google alterado."));localStorage.setItem("google-mode",value);pxMemo=null;pxFlight=null;pxServices=Object.create(null);ov(false);if(window.__vistosModo)window.__vistosModo()}return googleMode()};
 // Foto única de chave, servidor e identidade; nunca ler os campos separadamente.
 function proxyScope(){return window.__bot_cred.atual()||{key:"",base:"",dev:"",nome:""}}
 window.__vistosScope=function(){var s=proxyScope();return validProxy(s)&&s.dev?[s.key,s.base,s.dev]:null};

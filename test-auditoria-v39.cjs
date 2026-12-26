@@ -48,7 +48,7 @@ async function abrir(o={}){
   return route.abort("blockedbyclient");
  }catch(e){s.errors.push("rota: "+e.message)}});
  const ls={"google-mode":"direct",gt:"token-ficticio",gx:String(Date.parse(o.now||NOW)+36e5),"agenda-nav":JSON.stringify({p:"ag",v:"m"}),dv:"a".repeat(32),...o.ls};
- await ctx.addInitScript(({x,seed})=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(seed&&x.gt&&Number(x.gx)>1&&x["google-mode"]==="direct")localStorage.setItem("agenda-google-sessao-v1",JSON.stringify({token:x.gt,until:Date.now()+3470000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},{x:ls,seed:o.semSync===true});
+ await ctx.addInitScript(({x,seed})=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(seed&&x.gt&&Number(x.gx)>1&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Date.now()+3470000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},{x:ls,seed:o.semSync===true});
  const page=await ctx.newPage();page.setDefaultTimeout(6000);if(o.clock!==false)await page.clock.install({time:new Date(o.now||NOW)});
  page.on("pageerror",e=>s.errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.goto(origin+"/app-agenda/"+(o.hash||""));
@@ -91,7 +91,7 @@ caso("AUT-2","login após espera permite sincronização explícita, sem consult
  await t.page.locator("#sync").click();await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
  const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length;assert(n>0,"gesto explícito precisa consultar");
  // Mesmo navegador/aba: grant válido precisa sobreviver a reload, sem novo gesto de login.
- assert(await t.page.evaluate(()=>!!localStorage.getItem("agenda-google-sessao-v1")));
+ assert(await t.page.evaluate(()=>!!sessionStorage.getItem("agenda-google-tab-v2")));
  await t.page.reload();assert(await t.page.evaluate(()=>window.__googleDirectReady()),"sessão válida da mesma aba se perdeu na recarga");
  assert.equal(await t.page.locator("#google-auth").isVisible(),false,"não pedir novo login enquanto sessão válida");
  await t.page.locator("#sync").click();await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
@@ -283,25 +283,27 @@ caso("CTL-3","despesa que mudou na planilha gera conflito e não é sobrescrita"
  await t.page.locator("#sal button.gcat").first().click();await t.page.locator(".gmod input").first().fill("150");g[2][2]="777";
  await t.page.locator(".gmod .pri").click();await sleep(900);assert.equal(t.s.writes.length,0);await t.page.getByRole("button",{name:"Sincronizar agora",exact:true}).click();await t.page.waitForFunction(()=>/Conflito/.test(document.getElementById("sal").textContent));const w=t.s.writes.length,x=await t.page.locator("#sal").textContent();await t.fechar();assert.equal(w,0);assert.match(x,/Conflito/)});
 
-// ---------- Login no Android: fechar e reabrir (v47) ----------
-const CHAVE="agenda-google-sessao-v1",EV=()=>[ev("a","HC Campus","P1","2026-12-22T07:00","2026-12-22T19:00")];
-const guardada=p=>p.evaluate(k=>localStorage.getItem(k),CHAVE);
+// ---------- Login Google (v47): token só na sessão da aba ----------
+const CHAVE="agenda-google-tab-v2",EV=()=>[ev("a","HC Campus","P1","2026-12-22T07:00","2026-12-22T19:00")];
+const guardada=p=>p.evaluate(k=>sessionStorage.getItem(k),CHAVE);
+const persistido=p=>p.evaluate(()=>Object.values(localStorage).join(" "));
 const pronta=p=>p.evaluate(()=>window.__googleDirectReady());
 const banner=p=>p.locator("#google-auth").isVisible();
 async function aba(t,quando="2026-12-22T15:05:00Z",url=origin+"/app-agenda/"){const p=await t.ctx.newPage();p.setDefaultTimeout(6000);await p.clock.install({time:new Date(quando)});
  p.on("pageerror",e=>t.s.errors.push(e.message));p.on("console",m=>t.s.log.push(m.text()));p.on("dialog",d=>d.accept());await p.goto(url);return p}
 async function sessao(o={}){const t=await abrir({events:EV(),...o,state:{log:[],...o.state}});t.page.on("console",m=>t.s.log.push(m.text()));return t}
 for(const [w,h] of [[360,740],[390,844]])for(const tema of ["light","dark"]){const id=w+"-"+tema,tela={viewport:{width:w,height:h},tema};
- caso("LOG-1-"+id,"fechar e reabrir com sessão válida não pede login",async()=>{const t=await sessao(tela);await t.page.close();
-  const p=await aba(t,"2026-12-22T15:30:00Z");assert(await pronta(p),"sessão perdida ao reabrir");await p.locator("#sync").click();await p.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
-  assert.equal(await banner(p),false);assert.equal(await p.evaluate(()=>window.__gis||0),0,"não abrir o login do Google");assert.deepEqual(t.s.errors,[]);await t.fechar()});
+ caso("LOG-1-"+id,"recarregar mantém a sessão; fechar e reabrir pede login e nada fica persistido",async()=>{const t=await sessao(tela);
+  await t.page.reload();assert(await pronta(t.page),"sessão perdida ao recarregar");assert.equal(await banner(t.page),false);assert(!(await persistido(t.page)).includes("token-ficticio"));await t.page.close();
+  const p=await aba(t);assert.equal(await pronta(p),false,"token não pode sobreviver ao fechamento");await p.locator("#sync").click();await p.locator("#google-auth button").waitFor();
+  assert.equal(await p.evaluate(()=>window.__gis||0),0,"não abrir o login sozinho");assert.deepEqual(t.s.errors,[]);await t.fechar()});
  caso("LOG-2-"+id,"401 descarta o token, mostra Entrar de novo e não repete sozinho",async()=>{let recusar=false;const t=await sessao({...tela,state:{hook:(r,q,u,m,rep)=>recusar&&u.hostname==="www.googleapis.com"?(rep(r,{},401),true):false}});
   recusar=true;await t.page.locator("#sync").click();await t.page.getByRole("button",{name:"Entrar de novo"}).waitFor();const n=t.s.calls.length,g=await t.page.evaluate(()=>window.__gis||0);
   await t.page.clock.runFor(60000);await sleep(200);assert.equal(t.s.calls.filter(c=>c.host==="www.googleapis.com").length,t.s.calls.slice(0,n).filter(c=>c.host==="www.googleapis.com").length,"repetiu sozinho");
   assert.equal(await t.page.evaluate(()=>window.__gis||0),g);assert.equal(await guardada(t.page),null);
   const caixa=await t.page.locator("#google-auth button").boundingBox();assert(caixa.x>=0&&caixa.x+caixa.width<=w,"botão fora da tela");await t.fechar()});}
-caso("LOG-3","token vencido (24 h depois) é apagado e o login volta a ser pedido",async()=>{const t=await sessao();await t.page.close();
- const p=await aba(t,"2026-12-23T15:00:00Z");assert.equal(await pronta(p),false);assert.equal(await guardada(p),null);await p.locator("#sync").click();await p.locator("#google-auth").waitFor();await t.fechar()});
+caso("LOG-3","token vencido é descartado e o login volta a ser pedido",async()=>{const t=await sessao();
+ await t.page.clock.setSystemTime(new Date("2026-12-23T15:00:00Z"));await t.page.reload();assert.equal(await pronta(t.page),false);assert.equal(await guardada(t.page),null);await t.page.locator("#sync").click();await t.page.locator("#google-auth").waitFor();await t.fechar()});
 caso("LOG-4","403 explica a permissão sem descartar o token nem abrir login",async()=>{let negar=false;const t=await sessao({state:{hook:(r,q,u,m,rep)=>negar&&u.hostname==="www.googleapis.com"?(rep(r,{},403),true):false}});
  negar=true;await t.page.locator("#sync").click();await sleep(800);assert(await pronta(t.page));assert(await guardada(t.page));assert.equal(await banner(t.page),false);await t.fechar()});
 caso("LOG-5","falha de rede mantém sessão e compromisso na tela",async()=>{const t=await sessao();
@@ -311,13 +313,18 @@ caso("LOG-5","falha de rede mantém sessão e compromisso na tela",async()=>{con
 caso("LOG-6","toque duplo gera um só pedido e o token não vai para log nem tela",async()=>{const t=await sessao({semSync:true,ls:{gt:null,gx:null}});await t.page.locator("#google-auth button").waitFor();
  await t.page.evaluate(()=>{const b=document.querySelector("#google-auth button");b.click();b.click()});await t.page.clock.runFor(100);await t.page.waitForFunction(()=>window.__googleDirectReady());
  assert.equal(await t.page.evaluate(()=>window.__gis),1);assert(!t.s.log.join(" ").includes("token-ficticio"));assert(!(await t.page.content()).includes("token-ficticio"));await t.fechar()});
-caso("LOG-7","app aberto por outra página não adota o token guardado",async()=>{const t=await sessao();
- await t.ctx.addInitScript(()=>{window.opener={}});const p=await aba(t);assert.equal(await pronta(p),false);assert(await guardada(p),"não apagar a sessão do app");await t.fechar()});
 caso("LOG-8","trocar o modo em outra aba larga a sessão antiga e preserva a fila",async()=>{const t=await sessao();const b=await aba(t);
- await t.page.evaluate(()=>localStorage.setItem("agenda-sheet-v2-teste:q:1","fila"));await b.evaluate(()=>window.__googleMode("auto"));await t.page.waitForFunction(()=>!window.__googleDirectReady());
+ await t.page.evaluate(()=>localStorage.setItem("agenda-sheet-v2-teste:q:1","fila"));await b.evaluate(()=>{window.__googleMode("auto")});await t.page.waitForFunction(()=>!window.__googleDirectReady());
  assert.equal(await guardada(t.page),null);assert.equal(await t.page.evaluate(()=>localStorage.getItem("agenda-sheet-v2-teste:q:1")),"fila");await t.fechar()});
-caso("LOG-9","sair em outra aba apaga o token guardado",async()=>{const t=await sessao();const b=await aba(t);
- await b.evaluate(()=>localStorage.setItem("agenda-logout-epoch","1"));await t.page.waitForFunction(k=>!localStorage.getItem(k),CHAVE);await t.fechar()});
+caso("LOG-11","aba nova não adota o token da aba aberta e a chave transitória é apagada",async()=>{const t=await sessao();
+ await t.page.evaluate(()=>localStorage.setItem("agenda-google-sessao-v1",JSON.stringify({token:"token-antigo",until:Date.now()+100000,scope:"x",logout:""})));const b=await aba(t);
+ assert.equal(await pronta(b),false);assert.equal(await guardada(b),null);assert.equal(await b.evaluate(()=>localStorage.getItem("agenda-google-sessao-v1")),null);assert(await pronta(t.page),"a primeira aba não muda");await t.fechar()});
+caso("LOG-12","novo login em outra aba encerra o token da primeira",async()=>{const t=await sessao();const b=await aba(t);
+ await b.locator("#sync").click();await b.locator("#google-auth button").click();await b.clock.runFor(100);await b.waitForFunction(()=>window.__googleDirectReady());
+ await t.page.waitForFunction(()=>!window.__googleDirectReady());assert.equal(await guardada(t.page),null);assert(await pronta(b));assert(!(await persistido(b)).includes("token-ficticio"));
+ await t.page.reload();assert.equal(await pronta(t.page),false);await t.fechar()});
+caso("LOG-9","sair em outra aba apaga o token desta",async()=>{const t=await sessao();const b=await aba(t);
+ const saiu=t.page.waitForEvent("load");await b.evaluate(()=>localStorage.setItem("agenda-logout-epoch","1"));await saiu;assert.equal(await pronta(t.page),false);assert.equal(await guardada(t.page),null);await t.fechar()});
 caso("LOG-10","aviso de sessão vencida é atualizado ao entrar, sem sincronizar sozinho",async()=>{const t=await sessao({semSync:true,ls:{...finLs,gt:null,gx:null},sheets:{[FIN]:{title:"Gastos 2026",tabs:{"Gastos 01/12 - 31/12":gastos()}}}});
  const aviso=t.page.locator("#sal");await t.page.waitForFunction(()=>/precisam de revisão/.test(document.getElementById("sal").textContent));
  await t.page.locator("#google-auth button").click();await t.page.clock.runFor(100);await t.page.waitForFunction(()=>window.__googleDirectReady());

@@ -179,8 +179,12 @@ const fixaSh={[FIX]:{title:"Escala",tabs:{"Escala Fixa":gradeFixa()}}};
 caso("OFF-3","Escala Fixa salva continua acessível com o token vencido",async()=>{
  const t=await abrir({semSync:true,ls:{...fixaLs,gx:"1"}});await sleep(500);const v=await t.page.locator('#nav [data-p="fx"]').isVisible();await t.fechar();assert(v,"botão Escala fixa oculto")});
 caso("OFF-4","edição da Escala Fixa fica na fila após reconectar e exige aceite no modo direto",async()=>{
- const t=await abrir({ls:fixaLs,sheets:fixaSh});await t.page.locator('#nav [data-p="fx"]').click();await sleep(700);
- await t.page.locator("#fx .fxc").nth(1).click();await t.ctx.setOffline(true);await t.page.clock.runFor(1500);await sleep(300);
+ const t=await abrir({ls:fixaLs,sheets:fixaSh});await t.page.locator('#nav [data-p="fx"]').click();
+ await t.page.getByText(/Destino das edições:/).waitFor({state:"visible"});
+ const cell=t.page.locator("#fx .fxc").nth(1),before=await cell.innerText();await cell.click();
+ assert.notEqual(await cell.innerText(),before,"a célula precisa mudar antes de simular rede offline");
+ await t.ctx.setOffline(true);await t.page.clock.runFor(1500);await sleep(300);
+ assert(await t.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("agenda-sheet-v2-planilha-ficticia-fixa-0000000001:q:"))),"edição precisa estar na fila antes de reconectar");
  await t.ctx.setOffline(false);await sleep(500);await t.page.clock.runFor(10000);await sleep(700);
  assert.equal(t.s.writes.length,0,"não gravar automaticamente em modo direto");
  const retry=t.page.getByRole("button",{name:"Sincronizar alterações",exact:true});await retry.waitFor({state:"visible"});await retry.click();
@@ -283,6 +287,6 @@ caso("CTL-3","despesa que mudou na planilha gera conflito e não é sobrescrita"
  await new Promise(r=>server.listen(0,"127.0.0.1",r));origin="http://127.0.0.1:"+server.address().port;
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
  let bad=0,run=0;for(const c of cases){if(process.argv[2]&&!c.id.includes(process.argv[2]))continue;run++;
-  try{await c.fn();console.log("passa  "+c.id+"  "+c.nome)}catch(e){bad++;console.log("FALHA  "+c.id+"  "+c.nome+"\n         "+String(e.message).split("\n")[0].slice(0,260))}}
+  try{await c.fn();console.log("passa  "+c.id+"  "+c.nome)}catch(e){bad++;console.log("FALHA  "+c.id+"  "+c.nome+"\n         "+String(e.message).split("\n").slice(0,8).join("\n         ").slice(0,1000))}}
  await browser.close();server.close();console.log("\n"+run+" casos: "+(run-bad)+" passam, "+bad+" falham");process.exitCode=bad?1:0;
 })();

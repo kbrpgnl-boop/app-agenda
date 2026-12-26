@@ -185,9 +185,11 @@ caso("OFF-4","edição da Escala Fixa fica na fila após reconectar e exige acei
  assert.notEqual(await cell.innerText(),before,"a célula precisa mudar antes de simular rede offline");
  await t.ctx.setOffline(true);await t.page.clock.runFor(1500);await sleep(300);
  assert(await t.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("agenda-sheet-v2-planilha-ficticia-fixa-0000000001:q:"))),"edição precisa estar na fila antes de reconectar");
+ const retry=t.page.getByRole("button",{name:"Sincronizar alterações",exact:true});await retry.waitFor({state:"visible"});assert(await retry.isDisabled(),"offline deve mostrar botão desativado");
  await t.ctx.setOffline(false);await sleep(500);await t.page.clock.runFor(10000);await sleep(700);
  assert.equal(t.s.writes.length,0,"não gravar automaticamente em modo direto");
- const retry=t.page.getByRole("button",{name:"Sincronizar alterações",exact:true});await retry.waitFor({state:"visible"});await retry.click();
+ await t.page.waitForFunction(()=>Array.from(document.querySelectorAll("#fx button")).some(e=>e.textContent==="Sincronizar alterações"&&!e.disabled));
+ await retry.click();
  await t.page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith("agenda-sheet-v2-planilha-ficticia-fixa-0000000001:q:")));
  const n=t.s.writes.length;await t.fechar();assert.equal(n,1,"aceite explícito envia exatamente uma gravação")});
 // ---------- Despesas ----------

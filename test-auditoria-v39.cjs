@@ -48,15 +48,24 @@ async function abrir(o={}){
   return route.abort("blockedbyclient");
  }catch(e){s.errors.push("rota: "+e.message)}});
  const ls={"google-mode":"direct",gt:"token-ficticio",gx:String(Date.parse(o.now||NOW)+36e5),"agenda-nav":JSON.stringify({p:"ag",v:"m"}),dv:"a".repeat(32),...o.ls};
- await ctx.addInitScript(x=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(x.gt&&Number(x.gx)>1&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Date.now()+3470000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},ls);
+ await ctx.addInitScript(({x,seed})=>{if(!localStorage.getItem("__ini")){localStorage.setItem("__ini","1");for(const k in x)if(x[k]!==null&&k!=="gt"&&k!=="gx")localStorage.setItem(k,x[k]);if(seed&&x.gt&&Number(x.gx)>1&&x["google-mode"]==="direct")sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:x.gt,until:Date.now()+3470000,scope:"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",logout:x["agenda-logout-epoch"]||""}))}},{x:ls,seed:o.semSync===true});
  const page=await ctx.newPage();page.setDefaultTimeout(6000);if(o.clock!==false)await page.clock.install({time:new Date(o.now||NOW)});
  page.on("pageerror",e=>s.errors.push(e.message));page.on("dialog",d=>d.accept());
  await page.goto(origin+"/app-agenda/"+(o.hash||""));
  if(!o.semSync){
    const ready=await page.evaluate(()=>({mode:window.__googleMode(),ready:window.__googleDirectReady(),status:document.getElementById("stat").textContent}));
-   assert.equal(ready.mode,"direct","fixture de teste deve manter modo Google direto");
-   assert(ready.ready,"fixture de sessão não reconhecida: "+JSON.stringify(ready));
-   if(!/Sincronizado/.test(ready.status))await page.locator("#sync").click();
+   assert.equal(ready.mode,ls["google-mode"],"fixture deve manter o modo escolhido");
+   if(ready.mode==="direct"){
+    // addInitScript + relógio virtual não garante ordem do relógio na inicialização.
+    // Use o mesmo fluxo GIS fictício do AUT-2; não contorne o gate da sessão.
+    assert.equal(ready.ready,false,"nenhuma sessão autorizada sem gesto");
+    await page.locator("#google-auth").waitFor({state:"visible"});
+    assert.equal(s.calls.filter(c=>c.host==="www.googleapis.com"||c.host==="sheets.googleapis.com").length,0,"sem consulta direta antes de login");
+    await page.locator("#google-auth button").click();if(o.clock!==false)await page.clock.runFor(100);
+    await page.waitForFunction(()=>window.__googleDirectReady());
+    assert.equal(await page.evaluate(()=>localStorage.getItem("gt")),null);
+    await page.locator("#sync").click();
+   }else if(!/Sincronizado/.test(ready.status))await page.locator("#sync").click();
    await page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent),null,{timeout:8000});
  }
  return {ctx,page,s,fechar:()=>ctx.close()};
@@ -80,7 +89,13 @@ caso("AUT-2","login após espera permite sincronização explícita, sem consult
  assert.equal(t.s.calls.filter(c=>c.host==="www.googleapis.com").length,0,"login não deve consultar sozinho");
  assert.equal(await t.page.evaluate(()=>localStorage.getItem("gt")),null);
  await t.page.locator("#sync").click();await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
- const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length;await t.fechar();assert(n>0,"gesto explícito precisa consultar")});
+ const n=t.s.calls.filter(c=>c.host==="www.googleapis.com").length;assert(n>0,"gesto explícito precisa consultar");
+ // Mesmo navegador/aba: grant válido precisa sobreviver a reload, sem novo gesto de login.
+ assert(await t.page.evaluate(()=>!!sessionStorage.getItem("agenda-google-tab-v2")));
+ await t.page.reload();assert(await t.page.evaluate(()=>window.__googleDirectReady()),"sessão válida da mesma aba se perdeu na recarga");
+ assert.equal(await t.page.locator("#google-auth").isVisible(),false,"não pedir novo login enquanto sessão válida");
+ await t.page.locator("#sync").click();await t.page.waitForFunction(()=>/Sincronizado/.test(document.getElementById("stat").textContent));
+ assert.equal(await t.page.evaluate(()=>localStorage.getItem("gt")),null);await t.fechar()});
 caso("AUT-3","existe uma forma de sair e apagar os dados deste aparelho",async()=>{
  const t=await abrir();await t.page.locator('#nav [data-p="aj"]').click();const x=await t.page.locator("#drawer").textContent();await t.fechar();
  assert(/sair|desconectar|apagar dados/i.test(x),"Ajustes não oferece saída")});

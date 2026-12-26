@@ -314,7 +314,7 @@ function GBan(e){
  var id=GID(), list=GRecords(id), old=GLegacy();
  var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
  if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
- if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");
+ if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.").setAttribute("data-google-aviso","1");
  if(old){
   var exp=h("button","btn2","Baixar pendências antigas");
   exp.onclick=function(){

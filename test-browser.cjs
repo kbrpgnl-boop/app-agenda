@@ -168,7 +168,7 @@ async function run(){
   await page.getByRole("button",{name:"Entrar com Google"}).click();
   await page.waitForFunction(()=>window.__googleDirectReady());
   assert.equal(await page.evaluate(()=>localStorage.getItem("gt")),null);
-  assert(await page.evaluate(()=>!!sessionStorage.getItem("agenda-google-tab-v2")));
+  assert(await page.evaluate(()=>!!localStorage.getItem("agenda-google-sessao-v1")));
   await page.locator("#sync").click();
   await page.waitForFunction(()=>document.querySelector("#stat").textContent.includes("Sincronizado"),null,{timeout:15000});
   assert(calls.some(x=>x.path.includes("/calendar/"))); assert(!calls.some(x=>x.origin===tunnel));

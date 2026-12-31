@@ -102,7 +102,7 @@ async function GEns(){
  }
  if(GRetryAt[GKey2(id,"retry:"+tab)]>Date.now()&&!GS.stale)return;
  if(GS.err&&!GS.stale&&GS.et===(GS.tabs?(sal?"S":res?"R":"G")+tab:"L"))return;
- GS.busy=1;GS.err="";
+ GS.busy=1;GS.err="";GS.stale=0; // cada pedido de releitura vale uma tentativa, mesmo que a lista de abas falhe
  try{
   if(!GS.tabs||GS.tabsC||resMetaDue){
    var o,cachedMeta=false;

@@ -847,7 +847,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||typeof window.__googleDirectReady==="function"&&window.__googleDirectReady()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2026.12.31-50";
+var APPV="2026.12.31-51";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2135,7 +2135,7 @@ var as=null;for(var r3=30;r3<Math.min(70,D.f.length);r3++)if("assinaturas"===GNo
 var fl0=null;for(var r4=20;r4<D.f.length;r4++)if("falta"===GNorm(Gf(D,r4,2))){fl0=r4;break}if(fl0!=null){var fb=h("div","sh");fb.appendChild(h("h4","","Falta pagar da fatura · toque no cartão para abater o já pago"));GRow(fb,D,tab,"Total",fl0,3,!0);var frw=[];for(var q2=fl0+1;q2<D.f.length&&Gf(D,q2,2);q2++){GFat(fb,D,tab,q2);frw.push(q2)}GLA(fb,D,tab,fl0,2,3,frw);e.appendChild(fb)}
 GColl(e);e.appendChild(h("div","sm",(GS.busy?"Atualizando… ":"")+"Os totais e fórmulas continuam calculados pela planilha. Campos com sublinhado pontilhado são editáveis.")).style.cssText="font-size:12px;color:var(--mut);padding:2px 4px"}
 function GRPeriodKey(label,year){
- var m=/^\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*[-–—−]\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*$/.exec(label);
+ var m=/^\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*[-–—−]\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?(?:\s*\([1-9]\s+semanas?\))?\s*$/i.exec(label);
  if(!m)return null;
  var a=Number(m[1]),am=Number(m[2]),b=Number(m[4]),bm=Number(m[5]);
  var ye=m[6]?Number(m[6]):year, ya=m[3]?Number(m[3]):ye-(am>bm?1:0);

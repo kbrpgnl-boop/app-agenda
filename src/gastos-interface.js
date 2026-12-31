@@ -193,7 +193,7 @@ var as=null;for(var r3=30;r3<Math.min(70,D.f.length);r3++)if("assinaturas"===GNo
 var fl0=null;for(var r4=20;r4<D.f.length;r4++)if("falta"===GNorm(Gf(D,r4,2))){fl0=r4;break}if(fl0!=null){var fb=h("div","sh");fb.appendChild(h("h4","","Falta pagar da fatura · toque no cartão para abater o já pago"));GRow(fb,D,tab,"Total",fl0,3,!0);var frw=[];for(var q2=fl0+1;q2<D.f.length&&Gf(D,q2,2);q2++){GFat(fb,D,tab,q2);frw.push(q2)}GLA(fb,D,tab,fl0,2,3,frw);e.appendChild(fb)}
 GColl(e);e.appendChild(h("div","sm",(GS.busy?"Atualizando… ":"")+"Os totais e fórmulas continuam calculados pela planilha. Campos com sublinhado pontilhado são editáveis.")).style.cssText="font-size:12px;color:var(--mut);padding:2px 4px"}
 function GRPeriodKey(label,year){
- var m=/^\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*[-–—−]\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?(?:\s*\([1-9]\s+semanas?\))?\s*$/i.exec(label);
+ var m=/^\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*[-–—−]\s*(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}))?\s*$/.exec(label);
  if(!m)return null;
  var a=Number(m[1]),am=Number(m[2]),b=Number(m[4]),bm=Number(m[5]);
  var ye=m[6]?Number(m[6]):year, ya=m[3]?Number(m[3]):ye-(am>bm?1:0);

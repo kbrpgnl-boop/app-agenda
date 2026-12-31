@@ -25,6 +25,53 @@ function GXMonthly(D){
  var total=GXNumber(D,39,15),sum=rows.reduce(function(a,x){return a+Math.round(x.v*100)},0);
  return total===null||Math.round(total*100)!==sum?{invalid:true}:{rows:rows,total:total,effective:Gf(D,40,13)==="TOTAL EFETIVO DO CICLO"?GXNumber(D,40,15):null};
 }
+// Somente para o consolidado com diferença. Índices de grade começam em zero.
+function GXExtra(D,t){
+ var n=t===74?9:t===79?12:0,ext=n===9?33:37,name=Gf(D,ext,0);
+ if(!n||!/^Fatura prévia(?: \((?=[^()]*\p{L})[\p{L}\p{N}]+(?:[ .-][\p{L}\p{N}]+)*\))?$/u.test(name))return null;
+ var headers=new Set(),sums=Array(15).fill(0);
+ for(var c=1;c<=12;c++){
+  var h=Gf(D,40,c);
+  if(c>n){if(h||Gf(D,t,c))return null;continue}
+  if(!h||headers.has(h)||h!==Gf(D,1,c))return null;
+  headers.add(h);
+ }
+ function cents(r,c){
+  var v=GXNumber(D,r,c),k=Math.round(v*100);
+  return v!==null&&Number.isSafeInteger(k)&&Math.abs(v*100-k)<1e-6?k:NaN;
+ }
+ for(var r=0;r<Math.min(100,D.f.length);r++){
+  if(r!==ext&&/^fatura pr[eé]via(?:\s|\(|$)/i.test(Gf(D,r,0)))return null;
+  if(r<41||r>=t)continue;
+  var row=0;
+  for(c=1;c<=13;c++){
+   if(!Gf(D,r,c))continue;
+   if(!Gf(D,r,0)||(c<=12&&(c>n||!Gf(D,t,c))))return null;
+   var k=cents(r,c);row+=k;sums[c]+=k;
+   if(!Number.isSafeInteger(row)||!Number.isSafeInteger(sums[c]))return null;
+  }
+  if(Gf(D,r,0)?row!==cents(r,14):!!Gf(D,r,14))return null;
+ }
+ var undated=Gf(D,t,13)?cents(t,13):0;
+ if(undated!==sums[13])return null;
+ var extra=0,upper=0,annual=undated;
+ for(c=1;c<=n;c++){
+  var present=!!Gf(D,t,c);
+  if(!present&&!Gf(D,ext,c))continue;
+  var amount=Gf(D,ext,c)?cents(ext,c):0;
+  if(!Number.isSafeInteger(amount)||amount<0)return null;
+  upper+=amount;
+  if(!Number.isSafeInteger(upper))return null;
+  // Previsão sem ciclo só participa da conferência da linha superior.
+  if(!present)continue;
+  var value=cents(t,c);
+  if(value-sums[c]!==amount)return null;
+  extra+=amount;annual+=value;
+  if(!Number.isSafeInteger(extra)||!Number.isSafeInteger(annual))return null;
+ }
+ if(!extra||annual!==cents(t,14)||(Gf(D,ext,n+1)&&cents(ext,n+1)!==upper))return null;
+ return {n:name,v:extra/100,undated:null,avg:null};
+}
 function GXAnnual(D){
  if(Gf(D,39,0)!=="Gastos efetivos consolidados")return null;
  var h=["Sem mês informado","Total anual","Média dos meses","% do total"];
@@ -40,7 +87,13 @@ function GXAnnual(D){
  }
  if(r>=Math.min(D.f.length,100))return {invalid:true};
  var total=GXNumber(D,r,14),undated=GXNumber(D,r,13),periods=[];
- if(total===null||Math.round(total*100)!==rows.reduce(function(sum,x){return sum+Math.round(x.v*100)},0))return {invalid:true};
+ if(total===null)return {invalid:true};
+ var delta=Math.round(total*100)-rows.reduce(function(sum,x){return sum+Math.round(x.v*100)},0);
+ if(delta){
+  var extra=GXExtra(D,r);
+  if(!extra||Math.round(extra.v*100)!==delta)return {invalid:true};
+  rows.push(extra);
+ }
  for(var c=1;c<=12;c++){
   var l=Gf(D,40,c),v=GXNumber(D,r,c);
   if(l)periods.push({label:l,value:v,note:v===null?"Sem valor apurado":""})

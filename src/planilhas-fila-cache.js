@@ -247,6 +247,13 @@ window.addEventListener("online",function(){
 // Atualiza apenas o estado visual do botão; a fila continua guardada até o aceite.
 window.addEventListener("offline",function(){if(b.page==="fx")Le()});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
+// Só troca a cópia conferida do Resumo por outra também conferida.
+var GSummaryHeld=Object.create(null);
+function GSummaryGuard(id,tab,o){
+ if(tab!=="Resumo Gastos")return;
+ if(GSummaryWhole(o,true)||!GSummaryWhole(GCl(tab,id,true),true)){delete GSummaryHeld[id];return}
+ GSummaryHeld[id]=1;var e=new Error("O Resumo anual veio incompleto ou com erro.");e.partial=true;throw e
+}
 var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
@@ -257,6 +264,7 @@ function GPull(id,tab,rng){
   return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
  }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
+  GSummaryGuard(id,tab,o);
   return o;
  }).finally(function(){delete GReads[key]});
  return GReads[key];
@@ -313,7 +321,9 @@ function GQueueView(id){
 function GBan(e){
  var id=GID(), list=GRecords(id), old=GLegacy();
  var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
- if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
+ var summary=GS.d["Resumo Gastos"];
+ if(!GS.busy&&summary&&(summary.off||GS.resMetaCached)&&GResumeReadOK(id,GS.rev))GSummaryRetry(e,id);
+ else if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
  if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");
  if(old){
   var exp=h("button","btn2","Baixar pendências antigas");
@@ -330,6 +340,7 @@ function GBan(e){
  if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}
 }
 function GOff(e,D){
+ if(D===GS.d["Resumo Gastos"]&&GSummaryHeld[D.sid])GINFO(e,"O Resumo na planilha está incompleto ou com erro. Mostrando a última cópia conferida"+(D.at?", de "+new Date(D.at).toLocaleDateString("pt-BR"):"")+".");
  if(D.off||!navigator.onLine){GINFO(e,D.r?"Cópia salva. Alterações ficam neste aparelho até a sincronização.":"Cópia salva (somente leitura).");return}
  if(D.cc)GINFO(e,"Mostrando a última cópia salva. O app atualiza em segundo plano.")
 }

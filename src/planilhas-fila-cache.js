@@ -251,12 +251,14 @@ var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
  var key=GKey2(id,"read:"+tab+":"+rng);
+ var start=Date.now();
  if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).catch(function(err){
   var legacy=rng==="A1:T100"?"A1:T40":rng==="A1:Q70"?"A1:L70":null;
   if(!legacy||!/exceeds grid limits|grid limits|limites da grade/i.test(String(err&&err.message||"")))throw err;
   return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
  }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
+  o.start=start;
   return o;
  }).finally(function(){delete GReads[key]});
  return GReads[key];
@@ -277,9 +279,7 @@ function GPre(id){
    var o=await GPull(id,t,GTabRange(t));
    // Persistir somente os dados confirmados e nunca substituir uma cópia mais recente.
    if(GID()===id&&GS.sid===id&&GS.rev===rev){
-    var newest=GCl(t,id,true);
-    if((!GConfirmedAt[key]||GConfirmedAt[key]<=start)&&(!newest||!newest.at||newest.at<=start))
-     GStoreConfirmed(key,o.f,o.r,Date.now());
+    GStoreConfirmed(key,o.f,o.r,Date.now(),o.start);
     if((b.salm==="sal"?"Salário":b.salm==="res"?"Resumo Gastos":GS.tab)===t&&b.page==="sal"&&!GS.d[t]){
      GPref(id);Re()
     }

@@ -1122,15 +1122,27 @@ function GErr(x){var m=String(x&&x.message||x||"");return/permiss|403|forbidden/
 function GKey2(id,key){return "agenda-sheet-v2-"+encodeURIComponent(id)+":"+key}
 function GTabCache(tab){return tab==="Salário"?"salary:v613":"tab:"+tab}
 var GPreNext=Object.create(null),GConfirmedAt=Object.create(null);
-function GStoreConfirmed(key,f,r,at){
+// Ordem entre abas do navegador: vale a hora em que o pedido saiu, não a da resposta.
+function GCopyOrder(key,rec){
+ var n=Math.max(Number(localStorage.getItem(key+"#t"))||0,rec&&(rec.s||rec.at)||0);
+ return n>Date.now()?0:n // relógio atrasado: não deixa a cópia presa no futuro
+}
+function GStoreConfirmed(key,f,r,at,start){
  GPreNext[key]=at+300000;GConfirmedAt[key]=at;
  var old;try{old=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
- if(old&&JSON.stringify(old.f)===JSON.stringify(f)&&JSON.stringify(old.r)===JSON.stringify(r))return;
- localStorage.setItem(key,JSON.stringify({f:f,r:r,at:at}));
+ if(start&&old&&Array.isArray(old.f)&&GCopyOrder(key,old)>start)return "older";
+ if(old&&JSON.stringify(old.f)===JSON.stringify(f)&&JSON.stringify(old.r)===JSON.stringify(r)){
+  if(start)try{localStorage.setItem(key+"#t",String(start))}catch(e){} // sem espaço só perde a ordem desta leitura
+  return
+ }
+ localStorage.setItem(key,JSON.stringify({f:f,r:r,at:at,s:start||at}));
 }
 function GCs(tab){
  var D=GS.d[tab];if(!D||!D.sid||!D.r)return;
- try{GStoreConfirmed(GKey2(D.sid,GTabCache(tab)),D.f,D.r,D.at||Date.now())}
+ try{
+  // Outra aba já guardou uma leitura pedida depois desta: mostrar aquela, não a atrasada.
+  if(GStoreConfirmed(GKey2(D.sid,GTabCache(tab)),D.f,D.r,D.at||Date.now(),D.start)==="older"){var c=GCl(tab,D.sid,true);if(c&&c.r)GS.d[tab]=c}
+ }
  catch(z){wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
 function GCl(tab,id,strict){if(!id)return null;
@@ -1411,12 +1423,14 @@ var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
  var key=GKey2(id,"read:"+tab+":"+rng);
+ var start=Date.now();
  if(!GReads[key])GReads[key]=GC("get_grid",{spreadsheetId:id,range:GRange(tab,rng)}).catch(function(err){
   var legacy=rng==="A1:T100"?"A1:T40":rng==="A1:Q70"?"A1:L70":null;
   if(!legacy||!/exceeds grid limits|grid limits|limites da grade/i.test(String(err&&err.message||"")))throw err;
   return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
  }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
+  o.start=start;
   return o;
  }).finally(function(){delete GReads[key]});
  return GReads[key];
@@ -1437,9 +1451,7 @@ function GPre(id){
    var o=await GPull(id,t,GTabRange(t));
    // Persistir somente os dados confirmados e nunca substituir uma cópia mais recente.
    if(GID()===id&&GS.sid===id&&GS.rev===rev){
-    var newest=GCl(t,id,true);
-    if((!GConfirmedAt[key]||GConfirmedAt[key]<=start)&&(!newest||!newest.at||newest.at<=start))
-     GStoreConfirmed(key,o.f,o.r,Date.now());
+    GStoreConfirmed(key,o.f,o.r,Date.now(),o.start);
     if((b.salm==="sal"?"Salário":b.salm==="res"?"Resumo Gastos":GS.tab)===t&&b.page==="sal"&&!GS.d[t]){
      GPref(id);Re()
     }
@@ -1562,9 +1574,9 @@ async function GLoadTab(tab,rng,id,rev){
   if(!navigator.onLine)throw new Error("offline");
   var o=await GPull(id,tab,rng);
   if(GID()!==id||GS.rev!==rev)return;
-  var D={sid:id,f:o.f,r:o.r,at:Date.now()};
+  var D={sid:id,f:o.f,r:o.r,at:Date.now(),start:o.start};
   delete GRetryAt[GKey2(id,"retry:"+tab)];
-  GS.d[tab]=D;GCs(tab);
+  GS.d[tab]=D;GCs(tab);D=GS.d[tab];
   GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(D,z)});
   return D;
  }catch(x){

@@ -65,9 +65,9 @@ async function GLoadTab(tab,rng,id,rev){
   if(!navigator.onLine)throw new Error("offline");
   var o=await GPull(id,tab,rng);
   if(GID()!==id||GS.rev!==rev)return;
-  var D={sid:id,f:o.f,r:o.r,at:Date.now()};
+  var D={sid:id,f:o.f,r:o.r,at:Date.now(),start:o.start};
   delete GRetryAt[GKey2(id,"retry:"+tab)];
-  GS.d[tab]=D;GCs(tab);
+  GS.d[tab]=D;GCs(tab);D=GS.d[tab];
   GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(D,z)});
   return D;
  }catch(x){

@@ -111,9 +111,11 @@ function GFChanges(d,f,tab,rows,original){
  }
  set(f.r,f.c,GFRef);return out
 }
-function GFaltaButton(D,tab,f){
- var bt=h("button","gx-quick","Falta · "+Gm(f.v)+" ›");bt.type="button";bt.dataset.falta="1";bt.setAttribute("aria-haspopup","dialog");
- bt.style.cssText="width:100%;text-align:left;min-height:54px;background:var(--chip);padding:10px;border-radius:12px";
+function GFaltaButton(D,tab,f,side){
+ var bt=h("button",side?"gcat":"gx-quick");bt.type="button";bt.dataset.falta="1";bt.setAttribute("aria-haspopup","dialog");
+ bt.setAttribute("aria-label","Falta: "+Gm(f.v)+". Ver detalhes");
+ if(side){var row=h("div","srw");row.append(h("span","","Falta"),h("b","",Gm(f.v)+" ›"));bt.appendChild(row)}
+ else{var title=h("span","gx-quick-title");title.append(h("small","","Falta"),h("span","gx-quick-chevron","›"));bt.append(title,h("b","",Gm(f.v)))}
  bt.onclick=()=>GFaltaOpen(D,tab,f,bt);return bt
 }
 async function GFaltaOpen(D,tab,f,trigger){
@@ -127,7 +129,7 @@ async function GFaltaOpen(D,tab,f,trigger){
  }
  function valid(){return same()&&navigator.onLine}
  if(!valid())return wm("Falta exige conexão para conferir a planilha.",1);
- var m=h("div","gmod"),box=h("div"),list=h("div"),total=h("b"),msg=h("div","sm","Conferindo planilha…");
+ var m=h("div","gmod gcycle-modal gf-modal"),box=h("div","gcycle-sheet gf-sheet"),list=h("div","gf-list"),total=h("b"),msg=h("div","sm","Conferindo planilha…");
  m.setAttribute("role","dialog");m.setAttribute("aria-label","Falta");m.setAttribute("aria-modal","true");
  function quit(){clearInterval(watch);window.removeEventListener("pagehide",quit);m.remove()}
  var watch=setInterval(()=>{
@@ -143,59 +145,73 @@ async function GFaltaOpen(D,tab,f,trigger){
  function check(){if(!valid()||!m.isConnected)throw Error()}
  function button(label,fn,cls){var el=h("button",cls||"",label);el.type="button";el.onclick=fn;return el}
  var end=h("div","gact"),cancel=button("Cancelar",close);
- end.appendChild(cancel);m.appendChild(box);box.append(h("h3","","Falta"),h("div","sm",tab),total,list,msg,end);
+ end.appendChild(cancel);m.appendChild(box);
+ var head=h("div","gcycle-head"),heading=h("div"),closeBtn=button("×",close,"gcycle-close");closeBtn.setAttribute("aria-label","Fechar Falta");
+ heading.append(h("h3","","Falta"),h("p","gcycle-hint",tab));head.append(heading,closeBtn);
+ var totalCard=h("div","gx-detail-total");totalCard.append(h("small","","Total"),total);
+ var body=h("div","gf-body");body.append(list,msg);box.append(head,totalCard,body,end);
  m.onclick=function(e){if(e.target===m)close()};
  m.onkeydown=function(e){if(e.key==="Escape")close()};
  document.body.appendChild(m);cancel.focus();
- var d,model,year;
+ var d,model;
+ total.textContent=Gm(f.v);
+ function mergeExtra(g,extra){
+  var clean={};
+  for(var k of ["r","f"]){
+   if(!Array.isArray(extra[k])||!Array.isArray(g[k])||extra[k].length>21)throw Error();
+   clean[k]=g[k].map(row=>row.slice(0,17));
+   extra[k].forEach((row,i)=>{
+    if(!Array.isArray(row)||row.length>2)throw Error();
+    clean[k][i]=clean[k][i]||[];row.forEach((v,j)=>clean[k][i][19+j]=v)
+   })
+  }
+  return clean
+ }
+ function grid(range){return GC("get_grid",{spreadsheetId:id,range:GRange(tab,range)})}
  async function read(){
   check();
-  var info=await GC("list_sheets",{spreadsheetId:id});check();
+  var [info,g,extra]=await Promise.all([GC("list_sheets",{spreadsheetId:id}),grid(native?"A1:U70":"A1:Q70"),native?null:grid("T1:U21")]);check();
   if(!GF2027(info.title,tab)||GS.title!==info.title||info.titles.filter(t=>t===tab).length!==1)throw Error();
-  year=info.title;
-  var wide=native;
-  var g=await GC("get_grid",{spreadsheetId:id,range:GRange(tab,wide?"A1:U70":"A1:Q70")});check();
-  if(!native){
-   var extra=await GC("get_grid",{spreadsheetId:id,range:GRange(tab,"T1:U21")});check();
-   var clean={};
-   for(var k of ["r","f"]){
-    if(!Array.isArray(extra[k])||!Array.isArray(g[k])||extra[k].length>21)throw Error();
-    clean[k]=g[k].map(row=>row.slice(0,17));
-    extra[k].forEach((row,i)=>{
-     if(!Array.isArray(row)||row.length>2)throw Error();
-     clean[k][i]=clean[k][i]||[];row.forEach((v,j)=>clean[k][i][19+j]=v)
-    })
-   }
-   g=clean
-  }
+  if(!native)g=mergeExtra(g,extra);
   var found=GFind(g,"falta",6,11);
   if(!g.r||!found||found.r!==f.r||found.c!==f.c||GRecords(id).length)throw Error();
   return g
  }
- try{d=await read();model=GFRead(d,GFind(d,"falta",6,11))}
- catch(e){quit();return wm("Não foi possível conferir T:U nesta aba. Nenhum dado alterado.",1)}
+ try{
+  check();
+  if(GRecords(id).length)throw Error();
+  if(!D.r||native)d=await read();
+  else{
+   // A fórmula antiga já está no ciclo carregado. Só a lista migrada precisa de T:U.
+   d=Gr(D,f.r,f.c)===GFRef?mergeExtra(D,await grid("T1:U21")):D;
+   check();
+  }
+  model=GFRead(d,GFind(d,"falta",6,11))
+ }catch(e){quit();return wm("Não foi possível conferir T:U nesta aba. Nenhum dado alterado.",1)}
  total.textContent=Gm(Gf(d,f.r,f.c));
  if(!model){
   list.appendChild(h("p","sm",Gr(d,f.r,f.c)));msg.textContent="Item legado ou intervalo incompatível. Somente leitura.";return
  }
- var rows=model.items,original=rows.map(x=>({...x})),initial=JSON.stringify(rows);
- box.insertBefore(h("p","sm","T2:U21 · Salvar exige conexão. Use vírgula nos centavos. Fechar descarta o rascunho."),list);
+ var rows=model.items,original=rows.map(x=>({...x})),initial=JSON.stringify(rows),baseline=GFSnapshot(d,f);
+ body.insertBefore(h("p","sm gf-hint","Edite os itens e salve. Use vírgula nos centavos."),list);
  function preview(){
   var sum=0,ok=true;
   rows.forEach((x,i)=>{var v=GFExpr(x.expr);if(v===null)ok=false;else sum+=Math.round(v*100);list.children[i].querySelector("output").textContent=v===null?"Confira o cálculo":ue(v)});
-  total.textContent=ok?"Total · "+ue(sum/100):"Confira o valor"
+  total.textContent=ok?ue(sum/100):"Confira o valor"
  }
  function draw(){
   list.textContent="";msg.textContent="";
   rows.forEach(function(x,i){
-   var line=h("div"),actions=h("div","gact");
+   var line=h("div","gf-line");
    function field(label,key,max){
-    var l=h("label","",label),a=h("input");a.type="text";a.autocomplete="off";a.value=x[key];a.maxLength=max;
+    var l=h("label","gf-field gf-"+key,label),a=h("input");a.type="text";a.autocomplete="off";a.value=x[key];a.maxLength=max;
     a.oninput=function(){x[key]=a.value;preview()};l.appendChild(a);line.appendChild(l)
    }
    field("Descrição","name",100);field("Valor ou cálculo","expr",256);
-   actions.appendChild(button("Remover",function(){if(!busy){rows.splice(i,1);draw()}}));
-   line.append(h("output"),actions);list.appendChild(line)
+   line.querySelector(".gf-name input").placeholder="Nome do item";
+   line.querySelector(".gf-expr").appendChild(h("output"));
+   var remove=button("×",function(){if(!busy){rows.splice(i,1);draw()}},"gf-remove");remove.setAttribute("aria-label","Remover");
+   line.appendChild(remove);list.appendChild(line)
   });preview()
  }
  var add=button("＋ Adicionar",function(){
@@ -218,8 +234,8 @@ async function GFaltaOpen(D,tab,f,trigger){
   try{
    check();
    var fresh=await read();check();
-   if(!GFRead(fresh,GFind(fresh,"falta",6,11))||GFSnapshot(d,f)!==GFSnapshot(fresh,f))throw Error();
-   var changes=GFChanges(d,f,tab,rows,original);
+   if(!GFRead(fresh,GFind(fresh,"falta",6,11))||baseline!==GFSnapshot(fresh,f))throw Error();
+   var changes=GFChanges(fresh,f,tab,rows,original);
    if(!changes.length)return quit();
    if(native){attempted=true;await GSave(changes,id)}
    else{
@@ -228,15 +244,15 @@ async function GFaltaOpen(D,tab,f,trigger){
     await GC("batch_update",{spreadsheetId:id,routeCheck,data:changes.map(x=>({range:GRange(tab,GA(x.r,x.c)),values:[[x.c===19&&x.val?"'"+x.val:x.c===20&&x.r>0&&x.val&&!x.val.startsWith("=")?Number(x.val.replace(",",".")):x.val]]}))})
    }
    var got=await read();check();
-   changes.forEach(x=>{d.r[x.r]=d.r[x.r]||[];d.r[x.r][x.c]=x.val});
-   if(GFSnapshot(d,f)!==GFSnapshot(got,f)||!GFRead(got,GFind(got,"falta",6,11)))throw Error();
+   var expected={r:fresh.r.map(row=>row.slice()),f:fresh.f};changes.forEach(x=>{expected.r[x.r]=expected.r[x.r]||[];expected.r[x.r][x.c]=x.val});
+   if(GFSnapshot(expected,f)!==GFSnapshot(got,f)||!GFRead(got,GFind(got,"falta",6,11)))throw Error();
    quit();if(valid()){wm("Falta confirmada.");GS.stale=1;Re()}
   }catch(e){quit();wm(attempted?"Resultado incerto. Confira a lista e a fila antes de repetir.":"Origem mudou ou acesso indisponível. Reabra Falta.",1)}
  },"pri");
  end.insertBefore(add,cancel);end.appendChild(save);draw()
 }
 
-function GSTAT(e,D,tab,tit,L){var box=h("div","sh");box.appendChild(h("h4","",tit));var n=0;L.forEach(function(p){var f=GFind(D,p[0],6,11);if(f){n++;if(p[0]==="falta"&&GF2027(GS.title,tab))box.appendChild(GFaltaButton(D,tab,f));else GRow(box,D,tab,p[1],f.r,f.c,p[2]!=="n")}});n&&e.appendChild(box)}
+function GSTAT(e,D,tab,tit,L){var box=h("div","sh");box.appendChild(h("h4","",tit));var n=0;L.forEach(function(p){var f=GFind(D,p[0],6,11);if(f){n++;if(p[0]==="falta"&&GF2027(GS.title,tab))box.appendChild(GFaltaButton(D,tab,f,true));else GRow(box,D,tab,p[1],f.r,f.c,p[2]!=="n")}});n&&e.appendChild(box)}
 /* Assinaturas: o total delimita a seção; a edição de valor do item segue a própria célula. */
 function GSubscriptionSlots(D,hr){
  if(!D||!D.r)return null;

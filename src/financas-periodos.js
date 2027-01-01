@@ -76,7 +76,7 @@ async function GLoadTab(tab,rng,id,rev){
   var c=GCl(tab,id);if(!c)throw x;
   c.off=1;c.cc=1;GS.d[tab]=c;
   GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(c,z)});
-  if(!GS.offw){GS.offw=1;wm("Sem conexão com a planilha: mostrando a cópia salva"+(c.r?", edições ficam no aparelho":""),1)}
+  if(!GS.offw){GS.offw=1;wm((x&&x.partial?"Resumo incompleto na planilha":"Sem conexão com a planilha")+": mostrando a cópia salva"+(c.r?", edições ficam no aparelho":""),1)}
   return c;
  }
 }

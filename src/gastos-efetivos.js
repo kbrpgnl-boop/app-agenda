@@ -72,6 +72,14 @@ function GXExtra(D,t){
  if(!extra||annual!==cents(t,14)||(Gf(D,ext,n+1)&&cents(ext,n+1)!==upper))return null;
  return {n:name,v:extra/100,undated:null,avg:null};
 }
+// Resumo conferido: o consolidado fecha com o total e não há erro de fórmula do cabeçalho ao total.
+function GXError(x){return /^#[A-ZÀ-Ú]/i.test(x)}
+function GSummaryWhole(o){
+ if(!o||!Array.isArray(o.f))return false;
+ var a=GXAnnual(o);if(!a||a.invalid)return false;
+ for(var r=40;r<=a.terminal;r++)for(var c=0;c<=14;c++)if(GXError(Gf(o,r,c)))return false;
+ return true
+}
 function GXAnnual(D){
  if(Gf(D,39,0)!=="Gastos efetivos consolidados")return null;
  var h=["Sem mês informado","Total anual","Média dos meses","% do total"];

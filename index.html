@@ -1424,6 +1424,13 @@ window.addEventListener("online",function(){
 // Atualiza apenas o estado visual do botão; a fila continua guardada até o aceite.
 window.addEventListener("offline",function(){if(b.page==="fx")Le()});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)GRetrySync()});
+// Só troca a cópia conferida do Resumo por outra também conferida.
+var GSummaryHeld=Object.create(null);
+function GSummaryGuard(id,tab,o){
+ if(tab!=="Resumo Gastos")return;
+ if(GSummaryWhole(o)||!GSummaryWhole(GCl(tab,id,true))){delete GSummaryHeld[id];return}
+ GSummaryHeld[id]=1;var e=new Error("O Resumo anual veio incompleto ou com erro.");e.partial=true;throw e
+}
 var GReads=Object.create(null), GRetryAt=Object.create(null);
 function GTabRange(tab){return tab==="Salário"?"A1:L613":tab==="Resumo Gastos"?"A1:T100":"A1:Q70"}
 function GPull(id,tab,rng){
@@ -1435,7 +1442,7 @@ function GPull(id,tab,rng){
   return GC("get_grid",{spreadsheetId:id,range:GRange(tab,legacy)})
  }).then(function(o){
   if(!o||!Array.isArray(o.f)||!Array.isArray(o.r))throw new Error("Leitura da planilha sem confirmação.");
-  o.start=start;
+  o.start=start;GSummaryGuard(id,tab,o);
   return o;
  }).finally(function(){delete GReads[key]});
  return GReads[key];
@@ -1510,6 +1517,7 @@ function GBan(e){
  if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}
 }
 function GOff(e,D){
+ if(D===GS.d["Resumo Gastos"]&&GSummaryHeld[D.sid])GINFO(e,"O Resumo na planilha está incompleto ou com erro. Mostrando a última cópia conferida"+(D.at?", de "+new Date(D.at).toLocaleDateString("pt-BR"):"")+".");
  if(D.off||!navigator.onLine){GINFO(e,D.r?"Cópia salva. Alterações ficam neste aparelho até a sincronização.":"Cópia salva (somente leitura).");return}
  if(D.cc)GINFO(e,"Mostrando a última cópia salva. O app atualiza em segundo plano.")
 }
@@ -1593,7 +1601,7 @@ async function GLoadTab(tab,rng,id,rev){
   var c=GCl(tab,id);if(!c)throw x;
   c.off=1;c.cc=1;GS.d[tab]=c;
   GQg(id).filter(function(z){return z.tab===tab}).forEach(function(z){GAp(c,z)});
-  if(!GS.offw){GS.offw=1;wm("Sem conexão com a planilha: mostrando a cópia salva"+(c.r?", edições ficam no aparelho":""),1)}
+  if(!GS.offw){GS.offw=1;wm((x&&x.partial?"Resumo incompleto na planilha":"Sem conexão com a planilha")+": mostrando a cópia salva"+(c.r?", edições ficam no aparelho":""),1)}
   return c;
  }
 }
@@ -1728,6 +1736,14 @@ function GXExtra(D,t){
  }
  if(!extra||annual!==cents(t,14)||(Gf(D,ext,n+1)&&cents(ext,n+1)!==upper))return null;
  return {n:name,v:extra/100,undated:null,avg:null};
+}
+// Resumo conferido: o consolidado fecha com o total e não há erro de fórmula do cabeçalho ao total.
+function GXError(x){return /^#[A-ZÀ-Ú]/i.test(x)}
+function GSummaryWhole(o){
+ if(!o||!Array.isArray(o.f))return false;
+ var a=GXAnnual(o);if(!a||a.invalid)return false;
+ for(var r=40;r<=a.terminal;r++)for(var c=0;c<=14;c++)if(GXError(Gf(o,r,c)))return false;
+ return true
 }
 function GXAnnual(D){
  if(Gf(D,39,0)!=="Gastos efetivos consolidados")return null;
@@ -2193,7 +2209,8 @@ function GStripR(items){
 }
 function GVR(e){
  var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);
- var annual=GXAnnual(D),consolidated=annual&&!annual.invalid,cats=[],gTot=null,gMed=null,items=[],source=GRPeriodSource(D),hasPeriods=false;
+ var annual=GXAnnual(D);if(annual&&!annual.invalid&&!GSummaryWhole(D))annual={invalid:true};
+ var consolidated=annual&&!annual.invalid,cats=[],gTot=null,gMed=null,items=[],source=GRPeriodSource(D),hasPeriods=false;
  if(consolidated){
   gTot=annual.total;gMed=annual.avg;
   cats=annual.rows.map(function(x){return {n:x.n,tot:x.v,med:x.avg,pct:x.pct===null?"":(x.pct*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%",undated:x.undated}});
@@ -2202,6 +2219,7 @@ function GVR(e){
  }else{
   if(annual&&annual.invalid)GINFO(e,"O consolidado anual não pôde ser confirmado. Os valores abaixo incluem apenas a tabela principal.");
   else if(D.cc||D.off)GINFO(e,"A cópia local não confirma o consolidado anual. Mostrando apenas a tabela principal.");
+  else GINFO(e,"Esta leitura não trouxe o consolidado anual. Mostrando apenas a tabela principal.");
   var rows=D.f||[],hIdx=-1;for(var i=0;i<rows.length;i++){if(Gf(D,i,0)==="Categoria"){hIdx=i;break}}
   if(hIdx<0)return void GINFO(e,'Não encontrei a aba "Resumo Gastos" nesse formato.');
   var totC=-1;for(var c=1;c<30;c++)if(/^Total da categoria/i.test(Gf(D,hIdx,c))){totC=c;break}
@@ -2209,6 +2227,12 @@ function GVR(e){
   var avgC=totC+1,pctC=totC+2,pcols=[];for(var c=1;c<totC;c++)Gf(D,hIdx,c)&&pcols.push(c);
   var totRow=-1;for(var r=hIdx+1;r<rows.length;r++){var nm=Gf(D,r,0);if(!nm)continue;if(/^TOTAL GASTO/i.test(nm)){totRow=r;break}var tot=Ue(Gf(D,r,totC)),med=Ue(Gf(D,r,avgC));cats.push({n:nm,tot:isNaN(tot)?0:tot,med:isNaN(med)?0:med,pct:Gf(D,r,pctC)})}
   if(totRow>=0){gTot=GXNumber(D,totRow,totC);gMed=GXNumber(D,totRow,avgC);items=pcols.map(function(c){return GRPeriodRow(Gf(D,hIdx,c),Ue(Gf(D,totRow,c)),source)});hasPeriods=true}
+  else GINFO(e,"A tabela principal veio sem a linha de total. A lista pode estar incompleta.");
+  // Erro de fórmula ou consolidado recusado: total e média não são confirmados e não aparecem.
+  var bad=[],last=totRow<0?rows.length-1:totRow;
+  for(var er=hIdx+1;er<=last;er++)for(var ec=1;ec<=totC;ec++)if(GXError(Gf(D,er,ec))){bad.push(Gf(D,er,0)||"linha "+(er+1));break}
+  if(bad.length)GINFO(e,"Há erro de fórmula na planilha em: "+bad.join(", ")+". Esses valores não entram na lista.");
+  if(bad.length||annual&&annual.invalid)gTot=gMed=null;
  }
  var mode=b.rmode==="med"?"med":"tot";cats.sort(function(x,y){return (y[mode]??y.tot)-(x[mode]??x.tot)});
  var sumBox=h("div","sh"+(consolidated?" g-effective-annual":""));sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","","Resumo anual"));

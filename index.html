@@ -847,7 +847,7 @@ function de(){try{
 }catch(e){}}
 function ce(e){for(var a=0;a<b.cov.length;a++)if(e>=b.cov[a][0]&&e<b.cov[a][1])return!0;return!1}function se(e){if("bot"===e)return void window.__bot();"sal"===e&&(b.salm=NavFinancialMode(b.salm),b.gchg=0),b.page=e,b.sel=null,P(),"fx"===e&&async function(){if(!b.mcp||b.ahead)return;b.ahead="busy",Le();try{await $(u(v,-7),u(v,92)),b.ahead="done",de()}catch(e){b.ahead=null,b.aheadErr=Y(e)}"fx"===b.page&&Le()}(),"ag"===e&&Q()}function FXV(){try{var ok=!!(localStorage.getItem("bk")||typeof window.__googleDirectReady==="function"&&window.__googleDirectReady()||FXSt&&FXSt.data&&FXSel()===FXSt.id),x=document.querySelector('#nav button[data-p="fx"]');x&&(x.style.display=ok?"":"none");if(!ok&&"fx"===b.page){b.page="ag";P()}}catch(z){}}setInterval(function(){document.hidden||FXV()},3000);
 function NVO(){try{var o=JSON.parse(localStorage.getItem("nvo")||"[]"),nb=document.getElementById("nav");if(!nb||!o.length)return;o.forEach(function(p){var x=nb.querySelector('button[data-p="'+p+'"]');x&&nb.appendChild(x)})}catch(z){}}NVO();
-var APPV="2027.01.01-53";
+var APPV="2027.01.01-54";
 var CHKV_LAST=0,CHKV_BUSY=false,CHKV_GAP=300000;
 function CHKV_NEW(v){
  if(typeof v!=="string"||!/^\d{4}\.\d{2}\.\d{2}-\d{1,6}$/.test(v))return false;
@@ -2044,7 +2044,198 @@ function GINFO(e,t,x){var s=h("div","sh");s.appendChild(h("div","sm",t));if(x)s.
 function GSEG(e){b.salm=NavFinancialMode(b.salm);var s=h("div","gseg");s.setAttribute("role","group");s.setAttribute("aria-label","Finanças");[["sal","Salário"],["gas","Gastos"],["res","Resumo anual"]].forEach(function(p){var x=h("button",b.salm===p[0]?"on":"",p[1]);x.type="button";x.setAttribute("aria-pressed",String(b.salm===p[0]));x.onclick=function(){b.salm=p[0];try{localStorage.setItem("gsm",p[0])}catch(z){}Re()};s.appendChild(x)});e.appendChild(s);if("est"===b.salm)return!1;GV(e);return!0}
 function GV(e){if(!GID()||b.gchg){var s=GINFO(e,b.gchg?"Planilhas de gastos salvas neste aparelho. Toque numa para trocar, ou cole o link de outra para adicionar.":"Cole o link da planilha Gastos (do Google Planilhas). Ele fica salvo só neste aparelho.");b.gchg&&GLst(s);var i=document.createElement("input");i.type="text";i.placeholder="https://docs.google.com/spreadsheets/d/…";i.className="gin";s.appendChild(i);var bt=h("button","btn2","Salvar link");bt.onclick=function(){var m=/\/d\/([\w-]{20,})/.exec(i.value)||/^([\w-]{30,})$/.exec(i.value.trim());if(!m)return void wm("Link não reconhecido",1);GLn(m[1],"");GGo(m[1])};s.appendChild(bt);if(b.gchg){var cb=h("button","btn2","Cancelar");cb.onclick=function(){b.gchg=0;Re()};s.appendChild(cb)}return}if(!b.mcp){GPref();GBan(e);GWait();"sal"===b.salm?GVS(e):"res"===b.salm?GVR(e):GVG(e);return void GTroca(e)}GEns();GBan(e);"sal"===b.salm?GVS(e):"res"===b.salm?GVR(e):GVG(e);GTroca(e)}
 function GTroca(e){if(e.querySelector(".gcurrent-period"))return;var x=h("button","btn2","Trocar planilha / ano");x.type="button";x.onclick=function(){b.gchg=1;Re()};e.appendChild(x)}
-function GSTAT(e,D,tab,tit,L){var box=h("div","sh");box.appendChild(h("h4","",tit));var n=0;L.forEach(function(p){var f=GFind(D,p[0],6,11);if(f){n++;GRow(box,D,tab,p[1],f.r,f.c,p[2]!=="n")}});n&&e.appendChild(box)}
+// Falta do orçamento. A coluna U não pertence às despesas N:Q.
+function GF2027(title,tab){
+ if(title!=="Gastos 2027")return false;
+ if(tab==="Gastos Padrão")return true;
+ var m=/^Gastos 01\/(0[1-9]|1[0-2]) - (\d\d)\/\1$/.exec(tab);
+ return !!m&&+m[2]===new Date(Date.UTC(2027,+m[1],0)).getUTCDate()
+}
+var GFHead=["Falta · descrição","Falta · valor"],GFRef="=SUM(U2:U21)";
+function GFExpr(s){
+ if(!s||s.length>256||!/^[0-9(),.+*/ \-]+$/.test(s)||!s.trim()||/\d[,.]\d{3,}/.test(s))return null;
+ var n=Gsum(s);
+ return n!==null&&Math.abs(n)<=1e10&&Math.abs(n*100-Math.round(n*100))<1e-6?n:null
+}
+function GFSplit(raw){
+ var s=raw.trim().replace(/^=/,""),n=GFExpr(s),parts=[],level=0,start=0,prev="";
+ if(n===null)return null;
+ for(var i=0;i<s.length;i++){
+  var c=s[i];if(c===" ")continue;
+  if(c==="(")level++;if(c===")")level--;
+  if(!level&&c==="+"&&/[0-9)]/.test(prev)){parts.push(s.slice(start,i).trim());start=i+1}
+  prev=c
+ }
+ parts.push(s.slice(start).trim());
+ if(parts.length>20||parts.some(x=>GFExpr(x)===null)||parts.reduce((a,x)=>a+GFExpr(x),0)!==n)return [s];
+ return parts
+}
+function GFRead(d,f){
+ var raw=Gr(d,f.r,f.c),linked=raw===GFRef,items=[],sum=0;
+ function add(r,name,expr){
+  var v=GFExpr(expr);if(v===null)return false;
+  items.push({r,name,expr});sum+=Math.round(v*100);return true
+ }
+ if(!linked){
+  for(var r=0;r<=20;r++)for(var c=19;c<=20;c++)if(Gr(d,r,c)||Gf(d,r,c))return null;
+  if(!raw.startsWith("=")&&typeof d.r[f.r][f.c]!=="number")return null;
+  var p=GFSplit(raw);if(!p||!p.every((s,i)=>add(i+1,"",s)))return null
+ }else{
+  if(GFHead.some((x,i)=>Gr(d,0,19+i)!==x))return null;
+  for(var r=1;r<=20;r++){
+   var name=Gr(d,r,19),val=Gr(d,r,20);
+   if(!name&&!val&&!Gf(d,r,19)&&!Gf(d,r,20))continue;
+   if(name&&(!GFName(name)||typeof d.r[r][19]!=="string")||!val||(!val.startsWith("=")&&typeof d.r[r][20]!=="number")||!add(r,name,val.replace(/^=/,"")))return null
+  }
+ }
+ if(!Number.isFinite(Ue(f.v))||sum!==Math.round(Ue(f.v)*100))return null;
+ return {items,linked,sum}
+}
+function GFName(s){return !/[<>]/.test(s)&&s.length<=100&&s===s.trim()&&/^[\p{L}\p{N}]/u.test(s)&&!/[\x00-\x1f]/.test(s)}
+function GFSnapshot(d,f){
+ return JSON.stringify([Gr(d,f.r,f.c),...Array.from({length:21},(_,r)=>[Gr(d,r,19),Gr(d,r,20)])])
+}
+function GFStored(expr){
+ var s=expr.replace(/\./g,",");
+ return /^-?\d{1,12}(?:,\d{1,2})?$/.test(s)?Gn(Number(s.replace(",","."))):"="+s
+}
+function GFChanges(d,f,tab,rows,original){
+ var out=[];
+ function set(r,c,val){var old=Gr(d,r,c);if(old!==val)out.push({tab,r,c,val,old})}
+ GFHead.forEach((s,i)=>set(0,19+i,s));
+ for(var r=1;r<=20;r++){
+  var row=rows.find(x=>x.r===r),old=original.find(x=>x.r===r);
+  set(r,19,row?row.name:"");
+  set(r,20,row?(old&&old.expr===row.expr&&Gr(d,r,20)?Gr(d,r,20):GFStored(row.expr)):"")
+ }
+ set(f.r,f.c,GFRef);return out
+}
+function GFaltaButton(D,tab,f){
+ var bt=h("button","gx-quick","Falta · "+Gm(f.v)+" ›");bt.type="button";bt.dataset.falta="1";bt.setAttribute("aria-haspopup","dialog");
+ bt.style.cssText="width:100%;text-align:left;min-height:54px;background:var(--chip);padding:10px;border-radius:12px";
+ bt.onclick=()=>GFaltaOpen(D,tab,f,bt);return bt
+}
+async function GFaltaOpen(D,tab,f,trigger){
+ var id=D.sid,rev=GS.rev,busy=false,native=typeof window.__nativeBatchEdit==="function";
+ if(!trigger.isConnected||!id||id!==GID()||GS.tab!==tab||document.querySelector(".gmod"))return;
+ var permit=null;
+ if(!native){try{permit=window.__googleSheetPermit(id,true)}catch(e){return wm(String(e.message||e),1)}}
+ function same(){
+  try{if(permit)permit(id)}catch(e){return false}
+  return (native||!!permit)&&GID()===id&&GS.sid===id&&GS.rev===rev&&GS.tab===tab&&GF2027(GS.title,tab)&&b.page==="sal"&&b.salm==="gas"&&!b.gchg
+ }
+ function valid(){return same()&&navigator.onLine}
+ if(!valid())return wm("Falta exige conexão para conferir a planilha.",1);
+ var m=h("div","gmod"),box=h("div"),list=h("div"),total=h("b"),msg=h("div","sm","Conferindo planilha…");
+ m.setAttribute("role","dialog");m.setAttribute("aria-label","Falta");m.setAttribute("aria-modal","true");
+ function quit(){clearInterval(watch);window.removeEventListener("pagehide",quit);m.remove()}
+ var watch=setInterval(()=>{
+  if(!m.isConnected||!same())return quit();
+  if(save&&!busy){
+   save.disabled=!navigator.onLine;
+   if(!navigator.onLine)msg.textContent="Sem conexão. Rascunho só nesta tela. Reconecte antes de salvar.";
+   else if(msg.textContent.startsWith("Sem conexão."))msg.textContent=""
+  }
+ },100);
+ window.addEventListener("pagehide",quit);
+ function close(){if(!busy){quit();if(trigger.isConnected)trigger.focus()}}
+ function check(){if(!valid()||!m.isConnected)throw Error()}
+ function button(label,fn,cls){var el=h("button",cls||"",label);el.type="button";el.onclick=fn;return el}
+ var end=h("div","gact"),cancel=button("Cancelar",close);
+ end.appendChild(cancel);m.appendChild(box);box.append(h("h3","","Falta"),h("div","sm",tab),total,list,msg,end);
+ m.onclick=function(e){if(e.target===m)close()};
+ m.onkeydown=function(e){if(e.key==="Escape")close()};
+ document.body.appendChild(m);cancel.focus();
+ var d,model,year;
+ async function read(){
+  check();
+  var info=await GC("list_sheets",{spreadsheetId:id});check();
+  if(!GF2027(info.title,tab)||GS.title!==info.title||info.titles.filter(t=>t===tab).length!==1)throw Error();
+  year=info.title;
+  var wide=native;
+  var g=await GC("get_grid",{spreadsheetId:id,range:GRange(tab,wide?"A1:U70":"A1:Q70")});check();
+  if(!native){
+   var extra=await GC("get_grid",{spreadsheetId:id,range:GRange(tab,"T1:U21")});check();
+   var clean={};
+   for(var k of ["r","f"]){
+    if(!Array.isArray(extra[k])||!Array.isArray(g[k])||extra[k].length>21)throw Error();
+    clean[k]=g[k].map(row=>row.slice(0,17));
+    extra[k].forEach((row,i)=>{
+     if(!Array.isArray(row)||row.length>2)throw Error();
+     clean[k][i]=clean[k][i]||[];row.forEach((v,j)=>clean[k][i][19+j]=v)
+    })
+   }
+   g=clean
+  }
+  var found=GFind(g,"falta",6,11);
+  if(!g.r||!found||found.r!==f.r||found.c!==f.c||GRecords(id).length)throw Error();
+  return g
+ }
+ try{d=await read();model=GFRead(d,GFind(d,"falta",6,11))}
+ catch(e){quit();return wm("Não foi possível conferir T:U nesta aba. Nenhum dado alterado.",1)}
+ total.textContent=Gm(Gf(d,f.r,f.c));
+ if(!model){
+  list.appendChild(h("p","sm",Gr(d,f.r,f.c)));msg.textContent="Item legado ou intervalo incompatível. Somente leitura.";return
+ }
+ var rows=model.items,original=rows.map(x=>({...x})),initial=JSON.stringify(rows);
+ box.insertBefore(h("p","sm","T2:U21 · Salvar exige conexão. Use vírgula nos centavos. Fechar descarta o rascunho."),list);
+ function preview(){
+  var sum=0,ok=true;
+  rows.forEach((x,i)=>{var v=GFExpr(x.expr);if(v===null)ok=false;else sum+=Math.round(v*100);list.children[i].querySelector("output").textContent=v===null?"Confira o cálculo":ue(v)});
+  total.textContent=ok?"Total · "+ue(sum/100):"Confira o valor"
+ }
+ function draw(){
+  list.textContent="";msg.textContent="";
+  rows.forEach(function(x,i){
+   var line=h("div"),actions=h("div","gact");
+   function field(label,key,max){
+    var l=h("label","",label),a=h("input");a.type="text";a.autocomplete="off";a.value=x[key];a.maxLength=max;
+    a.oninput=function(){x[key]=a.value;preview()};l.appendChild(a);line.appendChild(l)
+   }
+   field("Descrição","name",100);field("Valor ou cálculo","expr",256);
+   actions.appendChild(button("Remover",function(){if(!busy){rows.splice(i,1);draw()}}));
+   line.append(h("output"),actions);list.appendChild(line)
+  });preview()
+ }
+ var add=button("＋ Adicionar",function(){
+  if(busy)return;var r=1;while(rows.some(x=>x.r===r))r++;
+  if(r>20){msg.textContent="Limite de 20 itens.";return}
+  rows.push({r,name:"",expr:"",added:true});draw();list.lastChild.querySelector("input").focus()
+ });
+ var save=button("Salvar",async function(){
+  if(busy||!m.isConnected)return;
+  if(!same())return quit();
+  if(!navigator.onLine)return;
+  if(JSON.stringify(rows)===initial)return close();
+  if(rows.some(x=>GFExpr(x.expr)===null||(!x.name?x.added||!original.some(y=>y.r===x.r&&!y.name):!GFName(x.name)))){
+   msg.textContent="Confira a descrição e o cálculo em centavos.";return
+  }
+  if(tab==="Gastos Padrão"&&!confirm("Salvar no modelo? Os próximos ciclos criados a partir dele poderão herdar estes itens. Os ciclos existentes não mudam."))return;
+  if(!model.linked&&!confirm("Criar lista em T1:U21 e substituir Falta por =SUM(U2:U21) neste ciclo?"))return;
+  busy=true;box.querySelectorAll("button,input").forEach(a=>a.disabled=true);
+  var attempted=false;
+  try{
+   check();
+   var fresh=await read();check();
+   if(!GFRead(fresh,GFind(fresh,"falta",6,11))||GFSnapshot(d,f)!==GFSnapshot(fresh,f))throw Error();
+   var changes=GFChanges(d,f,tab,rows,original);
+   if(!changes.length)return quit();
+   if(native){attempted=true;await GSave(changes,id)}
+   else{
+    var routeCheck=()=>{check();permit(id);if(GRecords(id).length)throw Error()};
+    routeCheck();attempted=true;
+    await GC("batch_update",{spreadsheetId:id,routeCheck,data:changes.map(x=>({range:GRange(tab,GA(x.r,x.c)),values:[[x.c===19&&x.val?"'"+x.val:x.c===20&&x.r>0&&x.val&&!x.val.startsWith("=")?Number(x.val.replace(",",".")):x.val]]}))})
+   }
+   var got=await read();check();
+   changes.forEach(x=>{d.r[x.r]=d.r[x.r]||[];d.r[x.r][x.c]=x.val});
+   if(GFSnapshot(d,f)!==GFSnapshot(got,f)||!GFRead(got,GFind(got,"falta",6,11)))throw Error();
+   quit();if(valid()){wm("Falta confirmada.");GS.stale=1;Re()}
+  }catch(e){quit();wm(attempted?"Resultado incerto. Confira a lista e a fila antes de repetir.":"Origem mudou ou acesso indisponível. Reabra Falta.",1)}
+ },"pri");
+ end.insertBefore(add,cancel);end.appendChild(save);draw()
+}
+
+function GSTAT(e,D,tab,tit,L){var box=h("div","sh");box.appendChild(h("h4","",tit));var n=0;L.forEach(function(p){var f=GFind(D,p[0],6,11);if(f){n++;if(p[0]==="falta"&&GF2027(GS.title,tab))box.appendChild(GFaltaButton(D,tab,f));else GRow(box,D,tab,p[1],f.r,f.c,p[2]!=="n")}});n&&e.appendChild(box)}
 /* Assinaturas: o total delimita a seção; a edição de valor do item segue a própria célula. */
 function GSubscriptionSlots(D,hr){
  if(!D||!D.r)return null;
@@ -2181,7 +2372,7 @@ function GVG(e){var mt=GS.mt||[],tab=GS.tab,D=GS.d[tab],i=mt.findIndex(function(
  extra:function(x){return x.pad},reverse:true,pick:function(x){GS.tab=x.t;Re()}
 });if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);
 var gx=GXMonthly(D),gxBase=gx?GXMonthlyBase(D):null;
-var rest=GFind(D,"restante",6,11),sal=GFind(D,"salário do mês",6,11),gt=GFind(D,"gasto total",6,11),dd=GFind(D,"dias restantes",6,11),pd=GFind(D,"restante por dia",6,11)||GFind(D,"valor por dia",6,11),pv=GFind(D,"previsão gastos",6,11);if(rest){var o=h("div","sh g-budget");o.appendChild(h("h4","","Resumo do ciclo"));var hc=h("div","gchips g-budget-grid"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};var xr=h("div");xr.appendChild(h("small","","Restante do mês"));var br=h("b");br.appendChild(GVal(D,tab,rest.r,rest.c,"Restante",!0));xr.appendChild(br);var s2=Gf(D,1,8),sv=s2&&!isNaN(Ue(s2))?s2:sal?sal.v:null;sv!=null&&hp("Salário",Gm(sv));gt&&hp(gx?"Gasto do orçamento":"Gasto",Gm(gt.v));hc.appendChild(xr);var resta=GFind(D,"resta",6,11);resta&&hp("Resta",Gm(resta.v));pv&&hp("Previsão de gastos",Gm(pv.v));dd&&hp("Dias restantes",String(dd.v));[["Extra","extra"],["Extra 2","extra 2"]].forEach(function(p){var f=GFind(D,p[1],6,11);f&&hp(p[0],Gm(f.v))});var fq=GFind(D,"falta",6,11);if(fq){var xf=h("div");xf.appendChild(h("small","","Falta"));var bf=h("b");bf.appendChild(GVal(D,tab,fq.r,fq.c,"Falta",!0));xf.appendChild(bf);hc.appendChild(xf)}var ec=GFind(D,"em conta",6,11);if(ec){var xe=h("div");xe.appendChild(h("small","","Em conta"));var be=h("b");be.appendChild(GVal(D,tab,ec.r,ec.c,"Em conta",!0));xe.appendChild(be);hc.appendChild(xe)}if(gx&&!gx.invalid){var eff=GXEffective(gx,gxBase);if(eff!==null)hp("Gasto efetivo",ue(eff));hc.appendChild(GXQuickCard(gx,D,cur,tab))}hc.children.length&&o.appendChild(hc);e.appendChild(o)}
+var rest=GFind(D,"restante",6,11),sal=GFind(D,"salário do mês",6,11),gt=GFind(D,"gasto total",6,11),dd=GFind(D,"dias restantes",6,11),pd=GFind(D,"restante por dia",6,11)||GFind(D,"valor por dia",6,11),pv=GFind(D,"previsão gastos",6,11);if(rest){var o=h("div","sh g-budget");o.appendChild(h("h4","","Resumo do ciclo"));var hc=h("div","gchips g-budget-grid"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};var xr=h("div");xr.appendChild(h("small","","Restante do mês"));var br=h("b");br.appendChild(GVal(D,tab,rest.r,rest.c,"Restante",!0));xr.appendChild(br);var s2=Gf(D,1,8),sv=s2&&!isNaN(Ue(s2))?s2:sal?sal.v:null;sv!=null&&hp("Salário",Gm(sv));gt&&hp(gx?"Gasto do orçamento":"Gasto",Gm(gt.v));hc.appendChild(xr);var resta=GFind(D,"resta",6,11);resta&&hp("Resta",Gm(resta.v));pv&&hp("Previsão de gastos",Gm(pv.v));dd&&hp("Dias restantes",String(dd.v));[["Extra","extra"],["Extra 2","extra 2"]].forEach(function(p){var f=GFind(D,p[1],6,11);f&&hp(p[0],Gm(f.v))});var fq=GFind(D,"falta",6,11);if(fq&&GF2027(GS.title,tab))hc.appendChild(GFaltaButton(D,tab,fq));else if(fq){var xf=h("div");xf.appendChild(h("small","","Falta"));var bf=h("b");bf.appendChild(GVal(D,tab,fq.r,fq.c,"Falta",!0));xf.appendChild(bf);hc.appendChild(xf)}var ec=GFind(D,"em conta",6,11);if(ec){var xe=h("div");xe.appendChild(h("small","","Em conta"));var be=h("b");be.appendChild(GVal(D,tab,ec.r,ec.c,"Em conta",!0));xe.appendChild(be);hc.appendChild(xe)}if(gx&&!gx.invalid){var eff=GXEffective(gx,gxBase);if(eff!==null)hp("Gasto efetivo",ue(eff));hc.appendChild(GXQuickCard(gx,D,cur,tab))}hc.children.length&&o.appendChild(hc);e.appendChild(o)}
  GCardSection(e,D,cur,tab);
 var cats=[],zer=[],mx=0;for(var r=2;r<D.f.length;r++){var nm2=Gf(D,r,0);if(!nm2)break;if(D.r&&!/^[=+]\s*C\d+/i.test(Gr(D,r,1)))break;var tv=Ue(Gf(D,r,1)),ct={r:r,n:nm2,v:isNaN(tv)?0:tv};if(ct.v>0){cats.push(ct);mx=Math.max(mx,ct.v)}else zer.push(ct)}var cs2="";try{cs2=localStorage.getItem("gcs")}catch(z){}var al=cs2==="a";cats.sort(function(a,c){return al?a.n.trim().localeCompare(c.n.trim(),"pt"):c.v-a.v});
 function cat(ct){var bt=h("button","gcat"),rw=h("div","srw"),nm3=h("span","",ct.n.trim());rw.appendChild(nm3);rw.appendChild(h("b","",ct.v?ue(ct.v):"–"));bt.appendChild(rw);var pr=[];for(var c=2;c<=6;c++){var x=Ue(Gf(D,ct.r,c));x>0&&GIC(D,c)&&pr.push(Gf(D,0,c)+" "+Gf(D,ct.r,c))}pr.length&&bt.appendChild(h("div","sm",pr.join(" · ")));if(ct.v&&mx){var br=h("div","gbar");br.style.width=Math.max(4,ct.v/mx*100)+"%";br.style.opacity=String(.25+.75*ct.v/mx);bt.appendChild(br)}bt.onclick=function(){var fl=[];for(var c=2;c<=6;c++)Gf(D,0,c)&&GIC(D,c)&&fl.push({lab:Gf(D,0,c),tab:tab,r:ct.r,c:c,raw:Gr(D,ct.r,c),ro:Gcalc(D,ct.r,c)&&D.r});GEd(ct.n.trim()+" · "+(cur?GTL(cur):""),fl)};return bt}

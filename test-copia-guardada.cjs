@@ -1,0 +1,89 @@
+"use strict";
+// Cópia guardada da Agenda no HTML real, em abas de verdade do Chromium. Dados e contas fictícios; toda rede é interceptada.
+const fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright");
+const HTML=fs.readFileSync(process.env.AGENDA_HTML||path.join(__dirname,"index.html"),"utf8").replace("var GPreNext=",()=>"window.__t=function(x){return eval(x)};var GPreNext="),URL0="https://agenda.test/";
+const F="fixture-finance-00000000000000001",Y25="fixture-finance-2025-0000000000001",KEY="fake-key-only-for-test-0123456789",BOT="https://fixture-browser-test.trycloudflare.com";
+const SC="https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",CAB=["Sem mês informado","Total anual","Média dos meses","% do total"];
+function resumo(v,muda){
+ const f=Array.from({length:100},()=>Array(17).fill("")),t=v+",00";
+ f[1]=["Categoria",...Array.from({length:12},(_,i)=>"C"+(i+1)),"Total da categoria","Média"];
+ f[2]=["Mercado",t,...Array(11).fill(""),t,t];f[35]=["TOTAL GASTO",t,...Array(11).fill(""),t,t];
+ f[39][0]="Gastos efetivos consolidados";f[40]=["Categoria",...Array.from({length:12},(_,i)=>"C"+(i+1)),...CAB];
+ f[41][0]="Mercado";f[41][1]=f[41][14]=t;f[79][0]="TOTAL EFETIVO";f[79][1]=f[79][14]=t;
+ if(muda)f.splice(0,f.length,...(muda(f)||f));return f
+}
+const K=(id,t)=>"agenda-sheet-v2-"+id+":tab:"+t,R="Resumo Gastos",espera=ms=>new Promise(r=>setTimeout(r,ms));
+let ok=0,ruim=0;const T=(n,x,v)=>{x?ok++:ruim++;console.log(x?"PASSA":"FALHA",n,x?"":"| "+JSON.stringify(v)?.slice(0,300))};
+(async()=>{
+ const br=await chromium.launch();
+ async function navegador(){
+  const ctx=await br.newContext({viewport:{width:393,height:852},timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
+  await ctx.route("**/*",r=>{const u=r.request().url();return u===URL0?r.fulfill({contentType:"text/html",body:HTML}):r.abort()});return ctx}
+ // o: {conta, modo, id, le(aba) -> linhas | número de erro | Promise}
+ async function aba(ctx,o){
+  const p=await ctx.newPage();p.o=Object.assign({id:F,modo:"direct",conta:"A"},o);
+  await p.addInitScript(([o,SC,KEY,BOT])=>{
+   localStorage.setItem("google-mode",o.modo);localStorage.setItem("gid",o.id);localStorage.setItem("agenda-nav",JSON.stringify({p:"sal",fm:"res",t:Date.now()}));
+   if(o.modo==="auto"){localStorage.setItem("bk",KEY);localStorage.setItem("bu",BOT)}
+   else if(!sessionStorage.getItem("agenda-google-tab-v2")&&!sessionStorage.getItem("saiu"))sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:"fake-"+o.conta,until:Date.now()+3400000,scope:SC,logout:localStorage.getItem("agenda-logout-epoch")||""}));
+   const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===localStorage&&window.__cheio&&/^agenda-sheet-v2-.*:(tab|salary)/.test(k))throw new DOMException("cheio","QuotaExceededError");return set.call(this,k,v)};
+  },[{modo:p.o.modo,id:p.o.id,conta:p.o.conta},SC,KEY,BOT]);
+  const cors={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"*"},json=(r,v,s=200)=>r.fulfill({status:s,headers:cors,contentType:"application/json",body:JSON.stringify(v)});
+  await p.route(u=>/sheets\.googleapis\.com|trycloudflare/.test(u.host),async r=>{
+   const u=new URL(r.request().url()),d=decodeURIComponent(u.pathname);if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers:cors});
+   if(u.pathname==="/ping")return json(r,{ok:true});
+   if(!/spreadsheets\//.test(d))return json(r,{},404);
+   if(p.o.nega)return json(r,{error:{message:"denied",status:"PERMISSION_DENIED"}},403);
+   if(!d.includes("/values/"))return json(r,{properties:{title:"Gastos 2026"},sheets:[{properties:{title:R}}]});
+   const v=await p.o.le();return typeof v==="number"?json(r,{},v):json(r,{values:v})});
+  p.erros=[];p.on("pageerror",e=>p.erros.push(String(e)));
+  p.txt=()=>p.evaluate(()=>document.getElementById("sal").innerText);
+  p.guardada=()=>p.evaluate(k=>{const x=JSON.parse(localStorage.getItem(k)||"null");return x&&x.f[2]&&x.f[2][1]},K(p.o.id,R));
+  p.tem=async(re,ms=4000)=>{for(let i=0;i<ms/50;i++){if(re.test(await p.txt()))return true;await espera(50)}return false};
+  p.rele=()=>p.evaluate(()=>__t("GS.stale=1;Re()"));
+  await p.goto(URL0);return p}
+
+ {// 1. ordem entre abas
+  const c=await navegador();let solta,pediu=0,trava=new Promise(r=>solta=r);const a=await aba(c,{le:()=>{pediu=1;return trava.then(()=>resumo(111))}});while(!pediu)await espera(20);
+  const n=await aba(c,{le:()=>resumo(222)});T("aba nova lê e guarda",await n.tem(/222,00/)&&await n.guardada()==="222,00");
+  solta();T("resposta atrasada não troca a cópia mais nova",(await espera(600),await n.guardada())==="222,00",await n.guardada());
+  T("e a aba atrasada mostra a mais nova",await a.tem(/222,00/)&&!/111,00/.test(await a.txt()),await a.txt());
+  a.o.le=()=>resumo(333);await a.rele();T("leitura pedida depois vale normalmente",await a.tem(/333,00/)&&await a.guardada()==="333,00");
+  // igual ao guardado também marca a ordem
+  pediu=0;trava=new Promise(r=>solta=r);n.o.le=()=>{pediu=1;return trava.then(()=>resumo(444))};await n.rele();while(!pediu)await espera(20);await espera(20);await a.rele();await espera(400);solta();await espera(600);
+  T("leitura igual e mais nova também barra a atrasada",await a.guardada()==="333,00",await a.guardada());
+  T("sem erro na página",!a.erros.length&&!n.erros.length,a.erros.concat(n.erros));
+  await a.evaluate(k=>{const x=JSON.parse(localStorage.getItem(k));x.at=x.s=Date.now()+9e9;localStorage.setItem(k,JSON.stringify(x))},K(F,R));a.o.le=()=>resumo(555);await a.rele();T("relógio errado não prende a cópia",await a.tem(/555,00/)&&await a.guardada()==="555,00");await c.close()}
+
+ {// 2. gravação confirmada
+  const c=await navegador(),a=await aba(c,{le:()=>resumo(111)});await a.tem(/111,00/);
+  const AV=/não foi guardada neste aparelho/;a.o.le=()=>resumo(222);await a.evaluate(()=>{window.__cheio=1});await a.rele();
+  T("sem espaço: mostra o valor novo e avisa na tela",await a.tem(/222,00/)&&await a.tem(AV),await a.txt());T("sem espaço: a anterior fica inteira",await a.guardada()==="111,00");
+  T("não marca como guardada",await a.evaluate(k=>{const t=JSON.parse(localStorage.getItem(k));return !(__t("GConfirmedAt")[k]>t.at)&&!__t("GPreNext")[k]},K(F,R)));
+  await a.evaluate(()=>__t("Re()"));T("aviso continua ao redesenhar",AV.test(await a.txt()));
+  await a.evaluate(()=>{window.__cheio=0});await a.rele();await espera(500);T("leitura igual guarda de novo e tira o aviso",await a.guardada()==="222,00"&&!AV.test(await a.txt()),await a.txt());await c.close()}
+
+ {// 3. parcial
+  const c=await navegador(),a=await aba(c,{le:()=>resumo(111)});await a.tem(/111,00/);const AV=/incompleto ou com erro/;
+  for(const [n,m] of [["#REF! no total da categoria",f=>{f[41][14]="#REF!"}],["#REF! no mês do total",f=>{f[79][1]="#REF!"}],["categoria sumida com total antigo",f=>{f[41]=Array(17).fill("")}],["cortado em 39 linhas",f=>f.slice(0,39)]]){
+   a.o.le=()=>resumo(222,m);await a.rele();const av=await a.tem(AV);T(n+": fica a conferida, com aviso",av&&/111,00/.test(await a.txt())&&!/222,00/.test(await a.txt())&&await a.guardada()==="111,00",await a.txt())}
+  await a.reload();T("recarregar mantém a conferida",await a.tem(/111,00/)&&await a.guardada()==="111,00");
+  a.o.le=()=>resumo(333);await a.rele();T("planilha corrigida troca e tira o aviso",await a.tem(/333,00/)&&(await espera(200),!AV.test(await a.txt())),await a.txt());await c.close();
+  for(const [n,m,re] of [["#REF! no mês do total",f=>{f[79][1]="#REF!"},/não pôde ser confirmado/],["cortado em 39 linhas",f=>f.slice(0,39),/não trouxe o consolidado/],["cortado em 20 linhas",f=>f.slice(0,20),/sem a linha de total/],["#REF! na tabela principal",f=>{f[2][1]="#REF!";return f.slice(0,39)},/erro de fórmula na planilha em: Mercado/]]){
+   const d=await navegador(),p=await aba(d,{le:()=>resumo(222,m)});T("primeira leitura, "+n+": avisa",await p.tem(re),await p.txt());
+   const t=await p.txt();T("primeira leitura, "+n+": "+(/39/.test(n)?"total só da tabela principal":"sem total nem média"),/39/.test(n)?/Total gasto/.test(t):!/Total gasto|Média mensal/.test(t),t);
+   p.o.le=()=>503;await p.reload();T("primeira leitura, "+n+": aviso também na cópia, com a rede falhando",await p.tem(/Cópia salva/)&&/não pôde ser confirmado|não confirma|sem a linha de total|erro de fórmula/.test(await p.txt()),await p.txt());await d.close()}}
+
+ {// 4. outra conta, fila e 2025
+  const c=await navegador(),a=await aba(c,{le:()=>resumo(111)});await a.tem(/111,00/);
+  await a.evaluate(([F,R])=>__t("GEnq")(F,[{tab:R,r:2,c:1,val:"987654",old:"111,00"}]),[F,R]);const fila=()=>a.evaluate(F=>JSON.stringify(__t("GRecords")(F)),F),f0=await fila();await a.close();
+  const q=await aba(c,{conta:"B",nega:1,le:()=>resumo(999)});T("conta recusada pelo Google não vê a cópia da outra",await q.tem(/sem permissão/)&&!/111,00/.test(await q.txt()),await q.txt());
+  T("nem o conteúdo da fila, só que ela existe",/operação\(ões\) guardadas/.test(await q.txt())&&!/987654|Ver alterações/.test(await q.txt()),await q.txt());
+  T("a cópia e a fila continuam no aparelho",await q.guardada()==="111,00"&&await q.evaluate(F=>JSON.stringify(__t("GRecords")(F)),F)===f0);
+  await q.reload();await q.tem(/sem permissão/);T("recarregar a aba recusada não mostra a cópia",!/111,00/.test(await q.txt()));await q.close();
+  const v=await aba(c,{le:()=>503});T("a conta dona volta a ver cópia e fila, mesmo com falha de rede",await v.tem(/111,00/)&&await v.tem(/Ver alterações/),await v.txt());await c.close();
+  const e=await navegador(),d=await aba(e,{id:Y25,le:()=>resumo(777)});await d.tem(/777,00/);await d.close();
+  const u=await aba(e,{id:Y25,modo:"auto",nega:1,le:()=>resumo(1)});await espera(800);T("2025 lida no Google direto segue visível no automático, com o bot recusado",await u.tem(/777,00/),await u.txt());
+  T("sem erro na página",!u.erros.length&&!d.erros.length,u.erros);await e.close()}
+ console.log(ok+" passam, "+ruim+" falham");await br.close();process.exit(ruim?1:0)
+})().catch(e=>{console.error(e);process.exit(2)});

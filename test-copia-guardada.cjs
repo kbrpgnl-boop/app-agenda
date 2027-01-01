@@ -1,7 +1,7 @@
 "use strict";
 // Cópia guardada da Agenda no HTML real, em abas de verdade do Chromium. Dados e contas fictícios; toda rede é interceptada.
 const fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright");
-const HTML=fs.readFileSync(process.env.AGENDA_HTML||path.join(__dirname,"index.html"),"utf8").replace("var GPreNext=",()=>"window.__t=function(x){return eval(x)};var GPreNext="),URL0="https://agenda.test/";
+const HTML=fs.readFileSync(process.env.AGENDA_HTML||path.join(__dirname,"index.html"),"utf8").replace("function directReady()",()=>"window.__tg=function(x){return eval(x)};function directReady()").replace("var GPreNext=",()=>"window.__t=function(x){return eval(x)};var GPreNext="),URL0="https://agenda.test/";
 const F="fixture-finance-00000000000000001",Y25="fixture-finance-2025-0000000000001",KEY="fake-key-only-for-test-0123456789",BOT="https://fixture-browser-test.trycloudflare.com";
 const SC="https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets",CAB=["Sem mês informado","Total anual","Média dos meses","% do total"];
 function resumo(v,muda){
@@ -18,16 +18,16 @@ let ok=0,ruim=0;const T=(n,x,v)=>{x?ok++:ruim++;console.log(x?"PASSA":"FALHA",n,
  const br=await chromium.launch();
  async function navegador(){
   const ctx=await br.newContext({viewport:{width:393,height:852},timezoneId:"America/Sao_Paulo",locale:"pt-BR"});
-  await ctx.route("**/*",r=>{const u=r.request().url();return u===URL0?r.fulfill({contentType:"text/html",body:HTML}):r.abort()});return ctx}
+  await ctx.route("**/*",r=>{const u=r.request().url();if(/accounts\.google\.com\/gsi/.test(u))return r.fulfill({contentType:"text/javascript",body:"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>setTimeout(()=>o.callback({access_token:'fake-login',expires_in:3599,scope:o.scope}),0)})}}}"});return u===URL0?r.fulfill({contentType:"text/html",body:HTML}):r.abort()});return ctx}
  // o: {conta, modo, id, le(aba) -> linhas | número de erro | Promise}
  async function aba(ctx,o){
   const p=await ctx.newPage();p.o=Object.assign({id:F,modo:"direct",conta:"A"},o);
   await p.addInitScript(([o,SC,KEY,BOT])=>{
-   localStorage.setItem("google-mode",o.modo);localStorage.setItem("gid",o.id);localStorage.setItem("agenda-nav",JSON.stringify({p:"sal",fm:"res",t:Date.now()}));
+   localStorage.setItem("google-mode",o.modo);localStorage.setItem("gid",o.id);if(o.semSessao)sessionStorage.setItem("saiu","1");localStorage.setItem("agenda-nav",JSON.stringify({p:"sal",fm:"res",t:Date.now()}));
    if(o.modo==="auto"){localStorage.setItem("bk",KEY);localStorage.setItem("bu",BOT)}
    else if(!sessionStorage.getItem("agenda-google-tab-v2")&&!sessionStorage.getItem("saiu"))sessionStorage.setItem("agenda-google-tab-v2",JSON.stringify({token:"fake-"+o.conta,until:Date.now()+3400000,scope:SC,logout:localStorage.getItem("agenda-logout-epoch")||""}));
    const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===localStorage&&window.__cheio&&/^agenda-sheet-v2-.*:(tab|salary)/.test(k))throw new DOMException("cheio","QuotaExceededError");return set.call(this,k,v)};
-  },[{modo:p.o.modo,id:p.o.id,conta:p.o.conta},SC,KEY,BOT]);
+  },[{modo:p.o.modo,id:p.o.id,conta:p.o.conta,semSessao:p.o.semSessao},SC,KEY,BOT]);
   const cors={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"*"},json=(r,v,s=200)=>r.fulfill({status:s,headers:cors,contentType:"application/json",body:JSON.stringify(v)});
   await p.route(u=>/sheets\.googleapis\.com|trycloudflare/.test(u.host),async r=>{
    const u=new URL(r.request().url()),d=decodeURIComponent(u.pathname);if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers:cors});
@@ -40,6 +40,8 @@ let ok=0,ruim=0;const T=(n,x,v)=>{x?ok++:ruim++;console.log(x?"PASSA":"FALHA",n,
   p.txt=()=>p.evaluate(()=>document.getElementById("sal").innerText);
   p.guardada=()=>p.evaluate(k=>{const x=JSON.parse(localStorage.getItem(k)||"null");return x&&x.f[2]&&x.f[2][1]},K(p.o.id,R));
   p.tem=async(re,ms=4000)=>{for(let i=0;i<ms/50;i++){if(re.test(await p.txt()))return true;await espera(50)}return false};
+  p.login=async()=>{await p.waitForFunction(()=>window.google&&google.accounts);await p.evaluate(()=>__tg("startGoogleAuth()"));await p.waitForFunction(()=>__googleDirectReady())};
+  p.vence=()=>p.evaluate(()=>{__tg("tx=1");sessionStorage.setItem("saiu","1");__t("GS.stale=1;GS.err='';Re()")});
   p.rele=()=>p.evaluate(()=>__t("GS.stale=1;Re()"));
   await p.goto(URL0);return p}
 
@@ -85,5 +87,29 @@ let ok=0,ruim=0;const T=(n,x,v)=>{x?ok++:ruim++;console.log(x?"PASSA":"FALHA",n,
   const e=await navegador(),d=await aba(e,{id:Y25,le:()=>resumo(777)});await d.tem(/777,00/);await d.close();
   const u=await aba(e,{id:Y25,modo:"auto",nega:1,le:()=>resumo(1)});await espera(800);T("2025 lida no Google direto segue visível no automático, com o bot recusado",await u.tem(/777,00/),await u.txt());
   T("sem erro na página",!u.erros.length&&!d.erros.length,u.erros);await e.close()}
+
+ {// 5. duas contas: antes, durante e depois da recusa, sessão vencida, aba nova, bot e Escala Fixa
+  const VE=/111,00|987654|Ver alterações/,corpo=p=>p.evaluate(()=>document.body.innerText),c=await navegador(),X="fixture-fixed-0000000000000000001",FX=/Semana 1|Ver alterações guardadas/;
+  const fx=Array.from({length:80},()=>[]);for(const [i,t,hosp] of [[0,"ESCALA FIXA","HC"],[12,"SINAPSE","BP"]]){fx[i]=[t];for(let k=0;k<4;k++){fx[i+2+2*k]=["Sem "+(k+1),"MT",hosp];fx[i+3+2*k]=["","N","","SC"]}}fx[79]=Array(10).fill("").concat("ESCALA_FIXA_PESSOAL_V1");
+  const a=await aba(c,{le:()=>resumo(111)});await a.tem(/111,00/);
+  await a.evaluate(([F,R,X,fx])=>{__t("GEnq")(F,[{tab:R,r:2,c:1,val:"987654",old:"111,00"}]);localStorage.setItem("fx-workbook-v2",X);localStorage.setItem("agenda-fx-src-v1:"+X,JSON.stringify({id:X,grid:{f:fx,r:fx},title:"Escala"}));__t("GEnq")(X,[{tab:"Escala Fixa",r:2,c:2,val:"SC",old:"HC"}])},[F,R,X,fx]);
+  const filas=p=>p.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>/:q:|fx-src|:tab:/.test(k)).sort().map(k=>[k,localStorage.getItem(k)]))),f0=await filas(a);await a.close();
+  const q=await aba(c,{semSessao:1,le:()=>resumo(999)});T("sem login e sem recusa anterior: a cópia abre como hoje",await q.tem(/111,00/)&&await q.tem(/Ver alterações/),await q.txt());
+  await q.evaluate(()=>__t("GQueueView(GID())"));const antes=await corpo(q);let solta,trava=new Promise(r=>solta=r);
+  await q.unroute(u=>true).catch(()=>{});await q.route(/sheets\.googleapis\.com/,async r=>{await trava;return r.request().method()==="OPTIONS"?r.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}}):r.fulfill({status:403,headers:{"access-control-allow-origin":"*"},contentType:"application/json",body:"{}"})});
+  await q.login();T("entrou outra conta: janela aberta da fila fecha na hora",/987654/.test(antes)&&!/987654/.test(await corpo(q)),(await corpo(q)).slice(0,300));
+  await espera(300);T("enquanto o Google confere: nem cópia nem fila",!VE.test(await q.txt()),await q.txt());await q.evaluate(()=>__t("GQueueView(GID())"));T("a fila não abre enquanto confere",!/987654/.test(await corpo(q)));
+  await q.evaluate(()=>__t("b.page='fx';P()"));T("Escala Fixa também não aparece",!FX.test(await q.evaluate(()=>document.getElementById("fx").innerText)),await q.evaluate(()=>document.getElementById("fx").innerText));await q.evaluate(()=>__t("b.page='sal';P()"));
+  solta();T("recusada: nem cópia nem fila",await q.tem(/sem permissão/)&&!VE.test(await q.txt()),await q.txt());
+  await q.vence();await espera(300);T("sessão recusada vence: continua fechado",!VE.test(await q.txt()),await q.txt());
+  await q.evaluate(()=>sessionStorage.removeItem("agenda-google-tab-v2"));await q.reload();await espera(500);T("recarregar depois de vencer: continua fechado",!VE.test(await q.txt()),await q.txt());await q.context().setOffline(true);await q.evaluate(()=>__t("Re()"));T("e sem internet também",!VE.test(await q.txt()));await q.context().setOffline(false);await q.close();
+  const n=await aba(c,{semSessao:1,le:()=>resumo(111)});await espera(400);T("aba nova sem login depois da recusa: continua fechado",!VE.test(await n.txt()),await n.txt());T("nada foi apagado",await filas(n)===f0);
+  n.o.le=()=>503;await n.login();T("conta com acesso confirmada, mesmo com falha de leitura: cópia e fila voltam",await n.tem(/111,00/)&&await n.tem(/Ver alterações/),await n.txt());
+  await n.evaluate(()=>__t("b.page='fx';P()"));let fxok=false;for(let i=0;i<60&&!fxok;i++){fxok=FX.test(await n.evaluate(()=>document.getElementById("fx").innerText));await espera(50)}T("Escala Fixa volta com a conta confirmada, mesmo com fila",fxok&&await filas(n)===f0,await n.evaluate(()=>document.getElementById("fx").innerText));await n.evaluate(()=>__t("b.page='sal';P()"));
+  await n.vence();await espera(300);T("sessão da conta dona vence: a cópia dela segue visível",/111,00/.test(await n.txt()),await n.txt());await n.close();
+  const k=await aba(c,{semSessao:1,le:()=>503});T("aba nova da dona, sem login: cópia visível de novo",await k.tem(/111,00/),await k.txt());await k.close();
+  const z=await aba(c,{modo:"auto",nega:1,le:()=>1});T("no automático, a cópia não depende de conta",await z.tem(/111,00/),await z.txt());T("sem erro na página",![q,n,k,z].some(p=>p.erros.length),[q,n,k,z].map(p=>p.erros));await c.close();
+  // perde o acesso com a janela aberta
+  const e=await navegador(),d=await aba(e,{le:()=>resumo(111)});await d.tem(/111,00/);await d.evaluate(([F,R])=>{__t("GEnq")(F,[{tab:R,r:2,c:1,val:"987654",old:"111,00"}]);__t("GQueueView(GID())")},[F,R]);d.o.nega=1;const ab=await corpo(d);await d.rele();await d.tem(/sem permissão/);T("recusa com a janela aberta: fecha a janela e a cópia",/987654/.test(ab)&&!/987654|111,00/.test(await corpo(d)),(await corpo(d)).slice(0,300));await e.close()}
  console.log(ok+" passam, "+ruim+" falham");await br.close();process.exit(ruim?1:0)
 })().catch(e=>{console.error(e);process.exit(2)});

@@ -297,6 +297,7 @@ function GPre(id){
  }})().finally(function(){if(GS.pf===id&&GS.rev===rev)GS.pf=null});
 }
 function GQueueView(id){
+ if(GDenied(id))return;
  var m=h("div","gmod"),bx=h("div"),list=GRecords(id);
  m.appendChild(bx);m.onclick=function(e){if(e.target===m)m.remove()};
  bx.appendChild(h("h3","","Alterações guardadas neste aparelho"));
@@ -325,7 +326,7 @@ function GBan(e){
  var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
  if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
  if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");
- if(old){
+ if(old&&!GDenied(id)){
   var exp=h("button","btn2","Baixar pendências antigas");
   exp.onclick=function(){
    var u=URL.createObjectURL(new Blob([old],{type:"application/json"})),a=h("a");
@@ -335,7 +336,7 @@ function GBan(e){
   GINFO(e,"Há edições antigas sem identificação da planilha. Continuam guardadas e não serão enviadas automaticamente.",exp);
  }
  if(!list.length)return;
- if(GDenied(id))return void GINFO(e,"Há "+list.length+" operação(ões) guardadas para esta planilha. Continuam neste aparelho; entre com a conta que tem acesso para ver ou enviar.");
+ if(GDenied(id))return void GINFO(e,"Há "+list.length+" operação(ões) guardadas para esta planilha. Continuam neste aparelho e aparecem depois que o Google confirmar uma conta com acesso.");
  var s=GINFO(e,GSQStatus[id]||("Há "+list.length+" operação(ões) aguardando esta planilha."));
  var see=h("button","btn2","Ver alterações");see.onclick=function(){GQueueView(id)};s.appendChild(see);
  if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}

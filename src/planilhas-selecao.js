@@ -120,8 +120,22 @@ function GCs(tab){
  }
  catch(z){if(!known)wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
-// Google direto recusou esta conta: a cópia continua guardada, mas não aparece para ela.
+// Google direto: conta ainda não confirmada ou recusada nesta planilha. Cópia e fila continuam guardadas, mas não aparecem.
 function GDenied(id){return typeof window!=="undefined"&&typeof window.__googleFileDenied==="function"&&window.__googleFileDenied(id)}
+// Conta nova ou recusa: fecha o que estiver aberto, tira da memória e pede a leitura de novo.
+window.__googleAccountChanged=function(){
+ document.querySelectorAll(".gmod").forEach(function(x){x.remove()});
+ if(GPendingDetails&&GPendingDetails.open)GPendingDetails.close();
+ var id=GID();if(id&&GDenied(id)){GS.sid=null;GSelect(id);GS.stale=1}
+ if(b.page==="sal")Re();else if(b.page==="fx")Le()
+};
+// A Escala Fixa não relê a planilha quando há fila: confirmar a conta à parte, sem enviar nada.
+var GChecking=Object.create(null);
+function GCheckAccount(id,done){
+ if(!id||GChecking[id]||!b.mcp||!navigator.onLine||!window.__googleDirectReady())return;
+ GChecking[id]=1;
+ GC("list_sheets",{spreadsheetId:id}).then(function(){if(!GDenied(id))done()},function(){}).finally(function(){setTimeout(function(){delete GChecking[id]},30000)})
+}
 function GCl(tab,id,strict){if(!id||GDenied(id))return null;
  try{var c=JSON.parse(localStorage.getItem(GKey2(id,GTabCache(tab)))||"null");
  if(c&&Array.isArray(c.f))return {sid:id,f:c.f,r:Array.isArray(c.r)?c.r:null,at:c.at};

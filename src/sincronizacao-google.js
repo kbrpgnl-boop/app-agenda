@@ -7,16 +7,28 @@ var authState="reauth",authMessage="Entre com a mesma conta Google e depois sinc
 function epoch(){try{return localStorage.getItem("agenda-logout-epoch")||""}catch(e){return ""}}
 function directReady(){return !!tk&&Number.isFinite(tx)&&Date.now()<tx}
 window.__googleDirectReady=directReady;
-function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN);sessionStorage.removeItem(TAB_DENIED)}catch(e){}}
-// Planilhas que o Google recusou à conta desta sessão direta. Não guarda conta nem token e some com a sessão.
-var TAB_DENIED="agenda-google-negadas-v1";
-function deniedFiles(){try{var x=JSON.parse(sessionStorage.getItem(TAB_DENIED)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN);sessionStorage.removeItem(TAB_OK)}catch(e){}}
+// Cópia e fila no Google direto. Com sessão: só aparecem depois que o Google confirmar esta conta na planilha.
+// Sem sessão: uma recusa continua valendo até uma conta com acesso ser confirmada. Não guarda conta nem token.
+var DENIED="agenda-google-recusadas-v1",TAB_OK="agenda-google-confirmadas-v1";
+function fileList(store,key){try{var x=JSON.parse(store.getItem(key)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function fileMark(store,key,id,on){
+ var list=fileList(store,key),has=list.indexOf(id)>=0;if(has===on)return false;
+ try{store.setItem(key,JSON.stringify(on?list.concat(id):list.filter(function(x){return x!==id})))}catch(e){}
+ return true
+}
 function markFile(u,denied){
  var m=/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/([^\/?:]+)/.exec(u);if(!m)return;
- var id=decodeURIComponent(m[1]),list=deniedFiles(),has=list.indexOf(id)>=0;if(has===denied)return;
- try{sessionStorage.setItem(TAB_DENIED,JSON.stringify(denied?list.concat(id):list.filter(function(x){return x!==id})))}catch(e){}
+ var id=decodeURIComponent(m[1]);
+ fileMark(sessionStorage,TAB_OK,id,!denied);fileMark(localStorage,DENIED,id,denied);
+ if(fileMark(sessionStorage,DENIED,id,denied)&&denied)privacyChanged()
 }
-window.__googleFileDenied=function(id){return googleMode()==="direct"&&directReady()&&deniedFiles().indexOf(id)>=0};
+function privacyChanged(){if(typeof window.__googleAccountChanged==="function")window.__googleAccountChanged()}
+window.__googleFileDenied=function(id){
+ if(googleMode()!=="direct")return false;
+ if(directReady())return fileList(sessionStorage,TAB_OK).indexOf(id)<0;
+ return fileList(sessionStorage,DENIED).indexOf(id)>=0||fileList(localStorage,DENIED).indexOf(id)>=0
+};
 function resetDirect(err){authGeneration++;tk=null;tx=0;tc=null;clearTab();directDenied=Object.create(null);authState="reauth";authMessage="Entre com a mesma conta Google e depois sincronize.";finishGoogleAuth(err)}
 window.__resetGoogleLocal=function(){resetDirect(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){
@@ -41,7 +53,7 @@ function initC(generation,logout){
   clearTab();directDenied=Object.create(null);
   tk=r.access_token;tx=Date.now()+(Number(r.expires_in)-120)*1000;authState="direct";authMessage="";
   try{if(!window.opener)sessionStorage.setItem(TAB_TOKEN,JSON.stringify({token:tk,until:tx,scope:SC,logout:logout}))}catch(e){}
-  finishGoogleAuth();ov(false);
+  finishGoogleAuth();ov(false);privacyChanged();
   // Token só nesta sessão da aba; novo gesto inicia sincronização.
   var sync=document.getElementById("sync");if(sync)sync.title="Google conectado. Toque para sincronizar.";
  },error_callback:function(){if(generation===authGeneration&&authInFlight)blockedAuth("reauth","Login Google não concluído. Tente somente se desejar.")}});return true

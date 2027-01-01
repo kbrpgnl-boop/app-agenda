@@ -91,29 +91,34 @@ function Gsum(t){
 function GErr(x){var m=String(x&&x.message||x||"");return/permiss|403|forbidden/i.test(m)?"sem permissão para essa planilha":/404|not found|parse range/i.test(m)?"aba ou planilha não encontrada":"falha ao ler a planilha"+(m?" ("+m.slice(0,90)+")":"")}
 function GKey2(id,key){return "agenda-sheet-v2-"+encodeURIComponent(id)+":"+key}
 function GTabCache(tab){return tab==="Salário"?"salary:v613":"tab:"+tab}
-var GPreNext=Object.create(null),GConfirmedAt=Object.create(null);
+var GPreNext=Object.create(null),GConfirmedAt=Object.create(null),GUnsaved=Object.create(null);
+function GStored(key,at){GPreNext[key]=at+300000;GConfirmedAt[key]=at;delete GUnsaved[key]}
 // Ordem entre abas do navegador: vale a hora em que o pedido saiu, não a da resposta.
 function GCopyOrder(key,rec){
  var n=Math.max(Number(localStorage.getItem(key+"#t"))||0,rec&&(rec.s||rec.at)||0);
  return n>Date.now()?0:n // relógio atrasado: não deixa a cópia presa no futuro
 }
 function GStoreConfirmed(key,f,r,at,start){
- GPreNext[key]=at+300000;GConfirmedAt[key]=at;
  var old;try{old=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
- if(start&&old&&Array.isArray(old.f)&&GCopyOrder(key,old)>start)return "older";
+ if(start&&old&&Array.isArray(old.f)&&GCopyOrder(key,old)>start){GStored(key,at);return "older"}
  if(old&&JSON.stringify(old.f)===JSON.stringify(f)&&JSON.stringify(old.r)===JSON.stringify(r)){
   if(start)try{localStorage.setItem(key+"#t",String(start))}catch(e){} // sem espaço só perde a ordem desta leitura
-  return
+  GStored(key,at);return
  }
- localStorage.setItem(key,JSON.stringify({f:f,r:r,at:at,s:start||at}));
+ // Só conta como guardada depois de o aparelho aceitar. Se falhar, a anterior fica inteira e a próxima leitura tenta de novo.
+ var raw=JSON.stringify({f:f,r:r,at:at,s:start||at});
+ try{localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw new Error("Cópia não confirmada pelo aparelho.")}
+ catch(e){GUnsaved[key]=(GUnsaved[key]||0)+1;delete GPreNext[key];throw e}
+ GStored(key,at)
 }
 function GCs(tab){
  var D=GS.d[tab];if(!D||!D.sid||!D.r)return;
+ var known=GUnsaved[GKey2(D.sid,GTabCache(tab))];
  try{
   // Outra aba já guardou uma leitura pedida depois desta: mostrar aquela, não a atrasada.
   if(GStoreConfirmed(GKey2(D.sid,GTabCache(tab)),D.f,D.r,D.at||Date.now(),D.start)==="older"){var c=GCl(tab,D.sid,true);if(c&&c.r)GS.d[tab]=c}
  }
- catch(z){wm("Não consegui salvar cópia offline de "+tab+".",1)}
+ catch(z){if(!known)wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
 function GCl(tab,id,strict){if(!id)return null;
  try{var c=JSON.parse(localStorage.getItem(GKey2(id,GTabCache(tab)))||"null");

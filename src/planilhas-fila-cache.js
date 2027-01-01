@@ -284,7 +284,9 @@ function GPre(id){
      GPref(id);Re()
     }
    }
-  }catch(z){} // Uma aba indisponível não impede guardar as demais.
+  }catch(z){ // Uma aba indisponível não impede guardar as demais.
+   if(GUnsaved[key]===1&&b.page==="sal"&&!document.querySelector(".gmod"))Re()
+  }
  }})().finally(function(){if(GS.pf===id&&GS.rev===rev)GS.pf=null});
 }
 function GQueueView(id){
@@ -312,6 +314,7 @@ function GQueueView(id){
 }
 function GBan(e){
  var id=GID(), list=GRecords(id), old=GLegacy();
+ if(id&&Object.keys(GUnsaved).some(function(k){return k.indexOf(GKey2(id,""))===0}))GINFO(e,"A cópia mais nova não foi guardada neste aparelho, provavelmente por falta de espaço. Sem internet, pode aparecer uma versão anterior. O app tenta de novo a cada leitura; as edições na fila não são afetadas.");
  var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
  if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
  if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");

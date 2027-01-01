@@ -90,11 +90,35 @@ function GManualReadRefresh(){
  GS.err="";GS.et="";GS.stale=1;GS.offw=0;
  if(b.page==="sal")Re();
 }
-async function GEns(){
+// Leitura explícita pelo modo Automático já selecionado na V52.
+function GResumeReadOK(id,rev){
+ return b.page==="sal"&&b.salm==="res"&&!b.gchg&&b.mcp&&navigator.onLine&&
+  GS.sid===id&&GID()===id&&GS.rev===rev&&window.__googleMode?.()==="auto"
+}
+function GSummaryRetry(e,id){
+ var rev=GS.rev,btn=h("button","btn2","Atualizar resumo");
+ btn.type="button";btn.dataset.retrySummary="1";
+ var msg=GINFO(e,"",btn).firstChild;
+ function waiting(){return window.__googleServiceState("sheets")==="bot_unavailable"}
+ function show(){
+  if(!btn.isConnected)return;
+  btn.disabled=waiting();
+  msg.textContent=btn.disabled?"O bot não confirmou a leitura da planilha. Aguarde até 30 segundos.":"A lista ou o resumo está em cópia salva. Atualize só a leitura, sem enviar edições.";
+  if(btn.disabled)setTimeout(show,1000)
+ }
+ btn.onclick=function(){
+  if(!btn.isConnected||GS.busy||!GResumeReadOK(id,rev))return;
+  if(waiting())return show();
+  btn.disabled=true;msg.textContent="Atualizando lista e resumo…";
+  GS.stale=1;GEns(true)
+ };
+ show()
+}
+async function GEns(summaryOnly){
  var id=GID();if(!id)return;
  GSelect(id);GPref(id);if(GS.busy)return;
  var rev=GS.rev, sal="sal"===b.salm,res="res"===b.salm,tab=sal?"Salário":res?"Resumo Gastos":GS.tab;
- var resMetaDue=res&&(GS.resMetaSid!==id||!GS.resMetaAt||Date.now()-GS.resMetaAt>=300000);
+ var resMetaDue=res&&(summaryOnly||GS.resMetaSid!==id||!GS.resMetaAt||Date.now()-GS.resMetaAt>=300000);
  if(!resMetaDue&&GS.tabs&&!GS.tabsC&&tab&&GS.d[tab]&&!GS.d[tab].cc&&!GS.stale&&Date.now()-GS.d[tab].at<300000)return;
  if(!navigator.onLine){
   if(!GS.d[tab])GS.err="sem conexão e sem cópia salva para esta aba";
@@ -119,11 +143,12 @@ async function GEns(){
   }
   tab=sal?"Salário":res?"Resumo Gastos":GS.tab;
   if(tab){
-   if(GRecords(id).length&&!GSQStatus[id])await GSync(id);
+   if(summaryOnly&&!GResumeReadOK(id,rev))return;
+   if(!summaryOnly&&GRecords(id).length&&!GSQStatus[id])await GSync(id);
    if(GID()!==id||GS.rev!==rev)return;
    GS.stale=0;
    await GLoadTab(tab,GTabRange(tab),id,rev);
-   if(GID()===id&&GS.rev===rev)GPre(id);
+   if(!summaryOnly&&GID()===id&&GS.rev===rev)GPre(id);
   }else{
    GS.err="nenhuma aba de gastos encontrada (abas: "+(GS.tabs||[]).slice(0,8).join(", ")+")";
    GS.et=(sal?"S":res?"R":"G")+tab;

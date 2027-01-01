@@ -232,6 +232,8 @@ function GStripR(items){
 function GVR(e){
  var D=GS.d["Resumo Gastos"];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);GOff(e,D);
  var annual=GXAnnual(D);if(annual&&!annual.invalid&&!GSummaryWhole(D))annual={invalid:true};
+ var partialBill=GXBillUnverified(D,annual);
+ if(partialBill)GINFO(e,"Fatura prévia não confirmada. Os valores são parciais. Sincronize o Resumo Gastos para conferir.");
  var consolidated=annual&&!annual.invalid,cats=[],gTot=null,gMed=null,items=[],source=GRPeriodSource(D),hasPeriods=false;
  if(consolidated){
   gTot=annual.total;gMed=annual.avg;
@@ -259,13 +261,13 @@ function GVR(e){
  var mode=b.rmode==="med"?"med":"tot";cats.sort(function(x,y){return (y[mode]??y.tot)-(x[mode]??x.tot)});
  var sumBox=h("div","sh"+(consolidated?" g-effective-annual":""));sumBox.style.whiteSpace="normal";sumBox.appendChild(h("h4","","Resumo anual"));
  var hc=h("div","gchips"),hp=function(l,v){var x=h("div");x.appendChild(h("small","",l));x.appendChild(h("b","",v));hc.appendChild(x)};
- if(gTot!==null)hp("Total gasto",ue(gTot));if(gMed!==null)hp("Média mensal",ue(gMed));
+ if(gTot!==null)hp(partialBill?"Subtotal parcial":"Total gasto",ue(gTot));if(gMed!==null&&!partialBill)hp("Média mensal",ue(gMed));
  sumBox.appendChild(hc);
  if(consolidated&&annual.undated)sumBox.appendChild(h("div","sm",ue(annual.undated)+" sem mês informado, incluídos uma vez no total e na média."));
  if(consolidated)sumBox.appendChild(h("div","sm","Média em "+annual.count+" ciclo"+(annual.count===1?"":"s")+" com dados; períodos podem conter previsões."));
  e.appendChild(sumBox);
  if(hasPeriods){
-  var pbox=h("div","sh");pbox.style.whiteSpace="normal";pbox.style.overflowX="auto";pbox.appendChild(h("h4","","Total por período"));
+  var pbox=h("div","sh");pbox.style.whiteSpace="normal";pbox.style.overflowX="auto";pbox.appendChild(h("h4","",partialBill?"Parcial por período":"Total por período"));
   if(source&&source.cached)pbox.appendChild(h("div","sm","Abas conforme a última lista salva."));
   else if(!source)pbox.appendChild(h("div","sm","Não foi possível confirmar quais abas existem para estes períodos."));
   pbox.appendChild(GStripR(items));e.appendChild(pbox)

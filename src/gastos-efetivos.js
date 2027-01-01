@@ -74,9 +74,23 @@ function GXExtra(D,t){
 }
 // Resumo conferido: o consolidado fecha com o total e não há erro de fórmula do cabeçalho ao total.
 function GXError(x){return /^#[A-ZÀ-Ú]/i.test(x)}
-function GSummaryWhole(o){
+// No formato de nove ciclos, o total antigo também fecha sem a antecipação.
+// Não deduzir um valor da diferença entre as duas versões da planilha.
+function GXBillUnverified(D,a){
+ if(!a||a.invalid||a.terminal!==74||a.periods.length!==9)return false;
+ function bill(label){return /^Fatura prévia(?: \((?=[^()]*\p{L})[\p{L}\p{N}]+(?:[ .-][\p{L}\p{N}]+)*\))?$/u.test(label)}
+ if(a.rows.some(function(x){return bill(x.n)}))return false;
+ if(!bill(Gf(D,33,0)))return true;
+ var knownZero=GXNumber(D,33,10)===0;
+ for(var c=1;c<=10;c++){
+  if(!Gf(D,33,c)){if(c<10&&!knownZero)return true;continue}
+  if(GXNumber(D,33,c)!==0)return true
+ }
+ return false
+}
+function GSummaryWhole(o,forCache){
  if(!o||!Array.isArray(o.f))return false;
- var a=GXAnnual(o);if(!a||a.invalid)return false;
+ var a=GXAnnual(o);if(!a||a.invalid||(forCache&&GXBillUnverified(o,a)))return false;
  for(var r=40;r<=a.terminal;r++)for(var c=0;c<=14;c++)if(GXError(Gf(o,r,c)))return false;
  return true
 }

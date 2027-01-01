@@ -251,7 +251,7 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)GRet
 var GSummaryHeld=Object.create(null);
 function GSummaryGuard(id,tab,o){
  if(tab!=="Resumo Gastos")return;
- if(GSummaryWhole(o)||!GSummaryWhole(GCl(tab,id,true))){delete GSummaryHeld[id];return}
+ if(GSummaryWhole(o,true)||!GSummaryWhole(GCl(tab,id,true),true)){delete GSummaryHeld[id];return}
  GSummaryHeld[id]=1;var e=new Error("O Resumo anual veio incompleto ou com erro.");e.partial=true;throw e
 }
 var GReads=Object.create(null), GRetryAt=Object.create(null);
@@ -324,7 +324,9 @@ function GBan(e){
  var id=GID(), list=GRecords(id), old=GLegacy();
  if(id&&Object.keys(GUnsaved).some(function(k){return k.indexOf(GKey2(id,""))===0}))GINFO(e,"A cópia mais nova não foi guardada neste aparelho, provavelmente por falta de espaço. Sem internet, pode aparecer uma versão anterior. O app tenta de novo a cada leitura; as edições na fila não são afetadas.");
  var state=typeof window.__googleServiceState==="function"?window.__googleServiceState("sheets"):"unknown";
- if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
+ var summary=GS.d["Resumo Gastos"];
+ if(!GS.busy&&summary&&(summary.off||GS.resMetaCached)&&GResumeReadOK(id,GS.rev))GSummaryRetry(e,id);
+ else if(state==="bot_unavailable")GINFO(e,"O bot não confirmou acesso ao Sheets. Tente de novo em 30 segundos ou escolha Google direto nas configurações.");
  if(["reauth","permissions","unauthorized","permission_denied","authenticating"].includes(state))GINFO(e,"Google direto: sessão ou permissões precisam de revisão. A fila continua guardada. Entre com a mesma conta e confirme Sincronizar agora.");
  if(old&&!GDenied(id)){
   var exp=h("button","btn2","Baixar pendências antigas");

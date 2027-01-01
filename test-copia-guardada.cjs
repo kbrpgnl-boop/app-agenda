@@ -111,5 +111,18 @@ let ok=0,ruim=0;const T=(n,x,v)=>{x?ok++:ruim++;console.log(x?"PASSA":"FALHA",n,
   const z=await aba(c,{modo:"auto",nega:1,le:()=>1});T("no automático, a cópia não depende de conta",await z.tem(/111,00/),await z.txt());T("sem erro na página",![q,n,k,z].some(p=>p.erros.length),[q,n,k,z].map(p=>p.erros));await c.close();
   // perde o acesso com a janela aberta
   const e=await navegador(),d=await aba(e,{le:()=>resumo(111)});await d.tem(/111,00/);await d.evaluate(([F,R])=>{__t("GEnq")(F,[{tab:R,r:2,c:1,val:"987654",old:"111,00"}]);__t("GQueueView(GID())")},[F,R]);d.o.nega=1;const ab=await corpo(d);await d.rele();await d.tem(/sem permissão/);T("recusa com a janela aberta: fecha a janela e a cópia",/987654/.test(ab)&&!/987654|111,00/.test(await corpo(d)),(await corpo(d)).slice(0,300));await e.close()}
+ {// 6. botão "Atualizar resumo" da V53 junto com a ordem entre abas, a gravação confirmada e a fila
+  const c=await navegador(),p=await aba(c,{modo:"auto",le:()=>resumo(111)});await p.tem(/111,00/);let envios=0;p.on("request",r=>{if(/spreadsheets/.test(r.url())&&!["GET","OPTIONS"].includes(r.method()))envios++});
+  const botao=p.locator("[data-retry-summary]"),falha=async()=>{p.o.le=()=>503;await p.evaluate(()=>__t("GS.stale=1;GEns(true)"));for(let i=0;i<80&&!await botao.count();i++)await espera(50);return await botao.count()===1};
+  T("leitura falhou: aparece Atualizar resumo com a cópia",await falha()&&/111,00/.test(await p.txt()),await p.txt());
+  // outra aba já guardou leitura mais nova enquanto a do botão está no ar
+  let solta,pediu=0,trava=new Promise(r=>solta=r);p.o.le=()=>{pediu=1;return trava.then(()=>resumo(222))};await p.waitForFunction(()=>{const b=document.querySelector("[data-retry-summary]");return b&&!b.disabled},null,{timeout:40000});await botao.click();for(let i=0;i<80&&!pediu;i++)await espera(50);
+  const n=await aba(c,{modo:"auto",le:()=>resumo(333)});await n.evaluate(()=>__t("GS.stale=1;GEns(true)"));await n.tem(/333,00/);const g=await n.guardada();solta();await espera(700);
+  T("resposta atrasada do botão não troca a cópia mais nova",pediu===1&&g==="333,00"&&await p.guardada()==="333,00"&&await p.tem(/333,00/),[pediu,g,await p.guardada()]);await n.close();
+  // a fila entra só agora: no automático, abrir outra aba já tenta enviar sozinha, como na V53
+  await p.evaluate(([F,R])=>__t("GEnq")(F,[{tab:R,r:5,c:1,val:"987654",old:""}]),[F,R]);const fila=()=>p.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>/:q:/.test(k)).map(k=>[k,localStorage.getItem(k)]))),f0=await fila();
+  await falha();await p.evaluate(()=>{window.__cheio=1});p.o.le=()=>resumo(444);await p.waitForFunction(()=>{const b=document.querySelector("[data-retry-summary]");return b&&!b.disabled},null,{timeout:40000});await botao.click();
+  T("botão sem espaço no aparelho: mostra o novo, avisa e mantém a anterior",await p.tem(/444,00/)&&await p.tem(/não foi guardada neste aparelho/)&&await p.guardada()==="333,00",await p.txt());
+  T("o botão não envia nem muda a fila",envios===0&&await fila()===f0,envios);T("sem erro na página",!p.erros.length&&!n.erros.length,p.erros);await c.close()}
  console.log(ok+" passam, "+ruim+" falham");await br.close();process.exit(ruim?1:0)
 })().catch(e=>{console.error(e);process.exit(2)});

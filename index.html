@@ -328,7 +328,16 @@ var authState="reauth",authMessage="Entre com a mesma conta Google e depois sinc
 function epoch(){try{return localStorage.getItem("agenda-logout-epoch")||""}catch(e){return ""}}
 function directReady(){return !!tk&&Number.isFinite(tx)&&Date.now()<tx}
 window.__googleDirectReady=directReady;
-function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN)}catch(e){}}
+function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN);sessionStorage.removeItem(TAB_DENIED)}catch(e){}}
+// Planilhas que o Google recusou à conta desta sessão direta. Não guarda conta nem token e some com a sessão.
+var TAB_DENIED="agenda-google-negadas-v1";
+function deniedFiles(){try{var x=JSON.parse(sessionStorage.getItem(TAB_DENIED)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function markFile(u,denied){
+ var m=/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/([^\/?:]+)/.exec(u);if(!m)return;
+ var id=decodeURIComponent(m[1]),list=deniedFiles(),has=list.indexOf(id)>=0;if(has===denied)return;
+ try{sessionStorage.setItem(TAB_DENIED,JSON.stringify(denied?list.concat(id):list.filter(function(x){return x!==id})))}catch(e){}
+}
+window.__googleFileDenied=function(id){return googleMode()==="direct"&&directReady()&&deniedFiles().indexOf(id)>=0};
 function resetDirect(err){authGeneration++;tk=null;tx=0;tc=null;clearTab();directDenied=Object.create(null);authState="reauth";authMessage="Entre com a mesma conta Google e depois sincronize.";finishGoogleAuth(err)}
 window.__resetGoogleLocal=function(){resetDirect(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){
@@ -350,6 +359,7 @@ function initC(generation,logout){
  tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SC,callback:function(r){
   if(!authInFlight||generation!==authGeneration||logout!==epoch()||googleMode()!=="direct")return;
   if(!validGrant(r)){blockedAuth("permissions","Google não confirmou todas as permissões necessárias (Agenda e Sheets). Sincronização pausada.");return}
+  clearTab();directDenied=Object.create(null);
   tk=r.access_token;tx=Date.now()+(Number(r.expires_in)-120)*1000;authState="direct";authMessage="";
   try{if(!window.opener)sessionStorage.setItem(TAB_TOKEN,JSON.stringify({token:tk,until:tx,scope:SC,logout:logout}))}catch(e){}
   finishGoogleAuth();ov(false);
@@ -458,9 +468,9 @@ async function gfd(u,o,permit){o=Object.assign({},o||{});window.__via="google";a
   if(permit)permit();if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
   var x=await fetch(u,o);if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");
   if(x.status===401){blockedAuth("unauthorized","Google recusou a sessão (401). Sincronização pausada; entre novamente apenas se desejar.");throw new Error(authMessage)}
-  if(x.status===403){if(service)directDenied[service]=Date.now()+30000;throw new Error("Google negou acesso (403). Confira as permissões da conta e da planilha.")}
+  if(x.status===403){if(service==="sheets")markFile(u,true);if(service)directDenied[service]=Date.now()+30000;throw new Error("Google negou acesso (403). Confira as permissões da conta e da planilha.")}
   if(!x.ok){if(o.method==="DELETE"&&(x.status===404||x.status===410))return null;throw new Error("Google HTTP "+x.status)}
-  var result=x.status===204?null:await x.json();if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");if(permit)permit();if(service)delete directDenied[service];authState="direct";return result
+  var result=x.status===204?null:await x.json();if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");if(permit)permit();if(service==="sheets")markFile(u,false);if(service)delete directDenied[service];authState="direct";return result
  }finally{if(tm)clearTimeout(tm)}
 }
 var CB='https://www.googleapis.com/calendar/v3/calendars/';
@@ -1150,7 +1160,9 @@ function GCs(tab){
  }
  catch(z){if(!known)wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
-function GCl(tab,id,strict){if(!id)return null;
+// Google direto recusou esta conta: a cópia continua guardada, mas não aparece para ela.
+function GDenied(id){return typeof window!=="undefined"&&typeof window.__googleFileDenied==="function"&&window.__googleFileDenied(id)}
+function GCl(tab,id,strict){if(!id||GDenied(id))return null;
  try{var c=JSON.parse(localStorage.getItem(GKey2(id,GTabCache(tab)))||"null");
  if(c&&Array.isArray(c.f))return {sid:id,f:c.f,r:Array.isArray(c.r)?c.r:null,at:c.at};
  if(tab==="Salário"&&!strict){var old=JSON.parse(localStorage.getItem(GKey2(id,"tab:"+tab))||"null");if(old&&Array.isArray(old.f))return {sid:id,f:old.f,r:null,at:0};}
@@ -1512,6 +1524,7 @@ function GBan(e){
   GINFO(e,"Há edições antigas sem identificação da planilha. Continuam guardadas e não serão enviadas automaticamente.",exp);
  }
  if(!list.length)return;
+ if(GDenied(id))return void GINFO(e,"Há "+list.length+" operação(ões) guardadas para esta planilha. Continuam neste aparelho; entre com a conta que tem acesso para ver ou enviar.");
  var s=GINFO(e,GSQStatus[id]||("Há "+list.length+" operação(ões) aguardando esta planilha."));
  var see=h("button","btn2","Ver alterações");see.onclick=function(){GQueueView(id)};s.appendChild(see);
  if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}
@@ -1634,7 +1647,7 @@ async function GEns(){
    try{if(!navigator.onLine)throw new Error("sem conexão");o=await GC("list_sheets",{spreadsheetId:id});
     if(!o||!Array.isArray(o.titles))throw new Error("Lista de abas sem confirmação.");
     try{localStorage.setItem(GKey2(id,"meta"),JSON.stringify(o))}catch(z){}
-   }catch(x){cachedMeta=true;try{o=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}
+   }catch(x){if(GDenied(id))throw x;cachedMeta=true;try{o=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}
     if(!o||!Array.isArray(o.titles))throw x
    }
    if(GID()!==id||GS.rev!==rev)return;
@@ -1654,7 +1667,7 @@ async function GEns(){
    GS.et=(sal?"S":res?"R":"G")+tab;
   }
  }catch(x){
-  if(GID()===id&&GS.rev===rev){GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
+  if(GID()===id&&GS.rev===rev){if(GDenied(id)){GS.d={};GS.tabs=null;GS.mt=null;GS.title=""}GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
  }finally{
   if(GS.rev===rev){
    GS.busy=0;
@@ -2265,7 +2278,7 @@ function GVR(e){
 function GColl(e){if(!document.getElementById("gcss")){var cs=document.createElement("style");cs.id="gcss";cs.textContent=".gh{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none}.gch{flex:none;width:30px;height:30px;border-radius:50%;background:var(--chip,#eee);display:grid;place-items:center;font-size:15px;line-height:1}.sh.gcl .gh{margin-bottom:0}";document.head.appendChild(cs)}var st={};try{st=JSON.parse(localStorage.getItem("gcol")||"{}")}catch(z){}[].forEach.call(e.querySelectorAll(":scope > .sh"),function(bx){var hd=bx.firstChild;if(!hd||"H4"!==hd.tagName)return;var key=hd.textContent.split(" · ")[0].trim(),body=h("div","gcb");while(hd.nextSibling)body.appendChild(hd.nextSibling);bx.appendChild(body);hd.classList.add("gh");var ch=h("span","gch","▾");ch.setAttribute("role","button");ch.setAttribute("aria-label","Mostrar ou esconder");hd.appendChild(ch);function ap(){var c=!!st[key];body.style.display=c?"none":"";bx.classList.toggle("gcl",c);ch.textContent=c?"▸":"▾"}ap();hd.onclick=function(){if(st[key])delete st[key];else st[key]=1;try{localStorage.setItem("gcol",JSON.stringify(st))}catch(z){}ap()}})}
 function GFat(box,D,tab,r){var raw=Gr(D,r,3),m=/^=([A-Z]+\d+)-(.+)$/.exec(raw||""),x=h("div","srw sub");x.appendChild(h("span","",Gf(D,r,2)));var bb=h("b"),s=h("span","",Gm(Gf(D,r,3)));if(D.r&&m){s.className="ged";s.onclick=function(){GEd(Gf(D,r,2)+" · já pago",[{lab:"Já pago da fatura (abate do total)",tab:tab,r:r,c:3,raw:m[2],pre:"="+m[1]+"-",full:raw}])}}else s.onclick=function(){wm("Calculado pela planilha, não dá para editar aqui")};bb.appendChild(s);x.appendChild(bb);box.appendChild(x)}
 function GPref(id){
- id=id||GID();if(!id)return;GSelect(id);
+ id=id||GID();if(!id)return;GSelect(id);if(GDenied(id))return;
  var sal="sal"===b.salm,res="res"===b.salm;
  if(!GS.tabs){
   var mc=null;try{mc=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}

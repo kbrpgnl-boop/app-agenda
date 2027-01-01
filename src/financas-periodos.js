@@ -109,7 +109,7 @@ async function GEns(){
    try{if(!navigator.onLine)throw new Error("sem conexão");o=await GC("list_sheets",{spreadsheetId:id});
     if(!o||!Array.isArray(o.titles))throw new Error("Lista de abas sem confirmação.");
     try{localStorage.setItem(GKey2(id,"meta"),JSON.stringify(o))}catch(z){}
-   }catch(x){cachedMeta=true;try{o=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}
+   }catch(x){if(GDenied(id))throw x;cachedMeta=true;try{o=JSON.parse(localStorage.getItem(GKey2(id,"meta"))||"null")}catch(z){}
     if(!o||!Array.isArray(o.titles))throw x
    }
    if(GID()!==id||GS.rev!==rev)return;
@@ -129,7 +129,7 @@ async function GEns(){
    GS.et=(sal?"S":res?"R":"G")+tab;
   }
  }catch(x){
-  if(GID()===id&&GS.rev===rev){GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
+  if(GID()===id&&GS.rev===rev){if(GDenied(id)){GS.d={};GS.tabs=null;GS.mt=null;GS.title=""}GS.err=GErr(x);GS.et=GS.tabs?(sal?"S":res?"R":"G")+tab:"L"}
  }finally{
   if(GS.rev===rev){
    GS.busy=0;

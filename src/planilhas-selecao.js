@@ -120,7 +120,9 @@ function GCs(tab){
  }
  catch(z){if(!known)wm("Não consegui salvar cópia offline de "+tab+".",1)}
 }
-function GCl(tab,id,strict){if(!id)return null;
+// Google direto recusou esta conta: a cópia continua guardada, mas não aparece para ela.
+function GDenied(id){return typeof window!=="undefined"&&typeof window.__googleFileDenied==="function"&&window.__googleFileDenied(id)}
+function GCl(tab,id,strict){if(!id||GDenied(id))return null;
  try{var c=JSON.parse(localStorage.getItem(GKey2(id,GTabCache(tab)))||"null");
  if(c&&Array.isArray(c.f))return {sid:id,f:c.f,r:Array.isArray(c.r)?c.r:null,at:c.at};
  if(tab==="Salário"&&!strict){var old=JSON.parse(localStorage.getItem(GKey2(id,"tab:"+tab))||"null");if(old&&Array.isArray(old.f))return {sid:id,f:old.f,r:null,at:0};}

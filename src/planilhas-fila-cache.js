@@ -335,6 +335,7 @@ function GBan(e){
   GINFO(e,"Há edições antigas sem identificação da planilha. Continuam guardadas e não serão enviadas automaticamente.",exp);
  }
  if(!list.length)return;
+ if(GDenied(id))return void GINFO(e,"Há "+list.length+" operação(ões) guardadas para esta planilha. Continuam neste aparelho; entre com a conta que tem acesso para ver ou enviar.");
  var s=GINFO(e,GSQStatus[id]||("Há "+list.length+" operação(ões) aguardando esta planilha."));
  var see=h("button","btn2","Ver alterações");see.onclick=function(){GQueueView(id)};s.appendChild(see);
  if(navigator.onLine){var bt=h("button","btn2","Sincronizar agora");bt.onclick=function(){GSync(id,true)};s.appendChild(bt)}

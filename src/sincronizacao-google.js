@@ -7,7 +7,16 @@ var authState="reauth",authMessage="Entre com a mesma conta Google e depois sinc
 function epoch(){try{return localStorage.getItem("agenda-logout-epoch")||""}catch(e){return ""}}
 function directReady(){return !!tk&&Number.isFinite(tx)&&Date.now()<tx}
 window.__googleDirectReady=directReady;
-function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN)}catch(e){}}
+function clearTab(){try{sessionStorage.removeItem(TAB_TOKEN);sessionStorage.removeItem(TAB_DENIED)}catch(e){}}
+// Planilhas que o Google recusou à conta desta sessão direta. Não guarda conta nem token e some com a sessão.
+var TAB_DENIED="agenda-google-negadas-v1";
+function deniedFiles(){try{var x=JSON.parse(sessionStorage.getItem(TAB_DENIED)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function markFile(u,denied){
+ var m=/^https:\/\/sheets\.googleapis\.com\/v4\/spreadsheets\/([^\/?:]+)/.exec(u);if(!m)return;
+ var id=decodeURIComponent(m[1]),list=deniedFiles(),has=list.indexOf(id)>=0;if(has===denied)return;
+ try{sessionStorage.setItem(TAB_DENIED,JSON.stringify(denied?list.concat(id):list.filter(function(x){return x!==id})))}catch(e){}
+}
+window.__googleFileDenied=function(id){return googleMode()==="direct"&&directReady()&&deniedFiles().indexOf(id)>=0};
 function resetDirect(err){authGeneration++;tk=null;tx=0;tc=null;clearTab();directDenied=Object.create(null);authState="reauth";authMessage="Entre com a mesma conta Google e depois sincronize.";finishGoogleAuth(err)}
 window.__resetGoogleLocal=function(){resetDirect(new Error("Sessão local encerrada."));};
 window.addEventListener("storage",function(e){
@@ -29,6 +38,7 @@ function initC(generation,logout){
  tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SC,callback:function(r){
   if(!authInFlight||generation!==authGeneration||logout!==epoch()||googleMode()!=="direct")return;
   if(!validGrant(r)){blockedAuth("permissions","Google não confirmou todas as permissões necessárias (Agenda e Sheets). Sincronização pausada.");return}
+  clearTab();directDenied=Object.create(null);
   tk=r.access_token;tx=Date.now()+(Number(r.expires_in)-120)*1000;authState="direct";authMessage="";
   try{if(!window.opener)sessionStorage.setItem(TAB_TOKEN,JSON.stringify({token:tk,until:tx,scope:SC,logout:logout}))}catch(e){}
   finishGoogleAuth();ov(false);
@@ -137,9 +147,9 @@ async function gfd(u,o,permit){o=Object.assign({},o||{});window.__via="google";a
   if(permit)permit();if(o.signal&&o.signal.aborted)throw new Error("Operação cancelada");
   var x=await fetch(u,o);if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");
   if(x.status===401){blockedAuth("unauthorized","Google recusou a sessão (401). Sincronização pausada; entre novamente apenas se desejar.");throw new Error(authMessage)}
-  if(x.status===403){if(service)directDenied[service]=Date.now()+30000;throw new Error("Google negou acesso (403). Confira as permissões da conta e da planilha.")}
+  if(x.status===403){if(service==="sheets")markFile(u,true);if(service)directDenied[service]=Date.now()+30000;throw new Error("Google negou acesso (403). Confira as permissões da conta e da planilha.")}
   if(!x.ok){if(o.method==="DELETE"&&(x.status===404||x.status===410))return null;throw new Error("Google HTTP "+x.status)}
-  var result=x.status===204?null:await x.json();if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");if(permit)permit();if(service)delete directDenied[service];authState="direct";return result
+  var result=x.status===204?null:await x.json();if(!sameDirect())throw new Error("A sessão Google mudou durante a operação. Confira antes de tentar novamente.");if(permit)permit();if(service==="sheets")markFile(u,false);if(service)delete directDenied[service];authState="direct";return result
  }finally{if(tm)clearTimeout(tm)}
 }
 var CB='https://www.googleapis.com/calendar/v3/calendars/';

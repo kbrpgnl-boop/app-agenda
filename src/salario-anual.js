@@ -13,7 +13,7 @@ function NavRestore(){
   var fs=sv.finance;
   if(fs&&fs.id&&fs.id===GID()){
    navSavedFinance=fs;
-   if(typeof fs.s==="string"&&/^(?:20\d{2}-(?:0[1-9]|1[0-2])|[a-z]{3}|fix)$/.test(fs.s))b.gsk=fs.s;
+   b.gskSid=fs.id;if(typeof fs.s==="string"&&/^(?:20\d{2}-(?:0[1-9]|1[0-2])|[a-z]{3}|fix)$/.test(fs.s))b.gsk=fs.s;
    if(Number.isInteger(fs.y)&&fs.y>=2000&&fs.y<=2099)b.salY=fs.y
   }
   var old;try{old=localStorage.getItem("gsm")}catch(e){}
@@ -113,6 +113,10 @@ function GAnnual(D){
  return all;
 }
 function GVS(e){var tab="Salário",D=GS.d[tab];if(!D)return void GINFO(e,GS.err?"Não deu para ler a planilha: "+GS.err+".":"Lendo a planilha…",GS.err?GRetry():null);var annual=GAnnual(D),bl=annual===null?GLegacyBlocks(D):annual;
+// Mês de fora do ano (anterior ou prévia) que some numa leitura: cai num mês do ano, avisa, e volta se reaparecer.
+var lost=b.gskLost;
+if(lost&&(lost.id!==D.sid||lost.to!==b.gsk))b.gskLost=lost=null;
+if(lost&&bl.some(function(x){return x.k===lost.k})){b.gsk=lost.k;b.salY=Number(lost.k.slice(0,4));b.gskLost=lost=null}
 var selectedBefore=bl.find(function(x){return x.k===b.gsk})||(!b.gsk&&bl.find(function(x){return x.previous&&x.k===v.slice(0,7)}));
 GOff(e,selectedBefore&&selectedBefore.previous?Object.assign({},D,{r:null}):D);
 if(annual!==null&&!bl.length)return void GINFO(e,"O histórico anual está incompleto ou fora do formato esperado. Não foi usada a tabela antiga como substituto.");
@@ -120,6 +124,11 @@ var year=annual===null?null:(bl.find(function(x){return x.annual&&!x.preview&&!x
 if(annual&&annual.previousInvalid)GINFO(e,"Competência anterior indisponível: espelho inválido.");
 var workbookYears=String(GS.title||"").match(/\b20\d{2}\b/g)||[];
 var visibleYear=year||(workbookYears.length===1?workbookYears[0]:null);
+var vy=Number(visibleYear);
+if(vy&&b.gskSid===D.sid&&b.salY&&[(vy-1)+"-12",(vy+1)+"-01",(vy+1)+"-02"].indexOf(b.gsk)>=0&&String(b.salY)===b.gsk.slice(0,4)&&!bl.some(function(x){return x.k===b.gsk})){
+ lost=b.gskLost={id:D.sid,k:b.gsk,to:null};
+ b.gsk=annual===null?null:v.slice(0,4)===visibleYear?v.slice(0,7):visibleYear+(b.salY<vy?"-01":"-12");b.salY=vy
+}
 var requestedKey=/^20\d{2}-\d{2}$/.test(b.gsk||"")?b.gsk:String(b.salY)+"-"+String(M.indexOf(b.gsk)+1).padStart(2,"0");
 if(visibleYear&&b.salY&&String(b.salY)!==visibleYear&&!bl.some(function(x){return (x.preview||x.previous)&&x.k===requestedKey}))return void GINFO(e,"A planilha selecionada é de "+visibleYear+", não de "+b.salY+". Selecione a planilha de gastos do ano solicitado.",
  (function(){var bt=h("button","btn2","Trocar planilha");bt.onclick=function(){b.gchg=1;Re()};return bt})());
@@ -130,6 +139,8 @@ if(!b.gsk||(!bl.some(function(x){return x.k===b.gsk})&&!(year&&b.gsk==="fix"&&GL
  var cur=year?(bl.some(function(x){return x.previous&&x.k===v.slice(0,7)})?v.slice(0,7):year+v.slice(4,7)):M[+v.slice(5,7)-1].slice(0,3);
  b.gsk=(bl.find(function(x){return x.k===cur})||bl.find(function(x){return x.k!=="fix"})||bl[0]||{}).k;
 }
+b.gskSid=D.sid;
+if(lost){lost.to=b.gsk;GINFO(e,GMonthNames[Number(lost.k.slice(5))-1]+" "+lost.k.slice(0,4)+" não veio na última leitura desta planilha. Mostrando outro mês; ele volta quando a planilha trouxer de novo.")}
 if(annual===null)bl.sort(function(a,c){var o=["nov","dez","jan","fev","mar","abr","mai","jun","jul","ago","set","out"];return"fix"===a.k?1:"fix"===c.k?-1:o.indexOf(a.k)-o.indexOf(c.k)});
 b.gso=bl.map(function(x){return x.k});
 if(year){
@@ -141,7 +152,7 @@ GPeriodNav(e,bl,bl.findIndex(function(x){return x.k===b.gsk}),{
  badge:function(){return ""},action:"Trocar competência do salário",prev:"Competência anterior",next:"Próxima competência",
  dialog:"Escolher competência do salário",close:"Fechar lista de competências",
  heading:"Salário"+(visibleYear?" · "+visibleYear:""),hint:"Escolha a competência",empty:"Nenhuma competência disponível nesta planilha.",
- extra:function(x){return x.k==="fix"},pick:function(x){b.gsk=x.k;if(x.annual)b.salY=Number(x.year);else if(year&&x.k==="fix")b.salY=Number(year);Re()}
+ extra:function(x){return x.k==="fix"},pick:function(x){b.gskLost=null;b.gsk=x.k;if(x.annual)b.salY=Number(x.year);else if(year&&x.k==="fix")b.salY=Number(year);Re()}
 });
 var B=bl.find(function(x){return x.k===b.gsk});
 if(!B)return void GINFO(e,"Esse mês ainda não está na aba Salário.");
